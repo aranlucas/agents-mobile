@@ -1,7 +1,6 @@
-import { productResultsSchema } from "@/types/product-results";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
-import { krogerProductImageUrl, ProductResultsCard } from "@/components/product-results-tool";
+import { ProductResultsCard } from "@/components/product-results-tool";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,
@@ -36,33 +35,21 @@ describe("native product results frontend tool", () => {
     });
   });
 
-  it("accepts compact exact product facts and derives the Kroger image from UPC", () => {
-    const input = {
-      title: "Milk matches",
-      products: [
-        {
-          upc: "0009396651300",
-          name: "Organic Valley Whole Milk",
-          brand: "Organic Valley",
-          size: "64 fl oz",
-          price: 5.49,
-          regularPrice: 6.49,
-          pickup: true,
-        },
-      ],
-    };
-
-    expect(productResultsSchema.parse(input)).toEqual(input);
-    expect(krogerProductImageUrl(input.products[0].upc)).toBe(
-      "https://www.kroger.com/product/images/small/front/0009396651300",
-    );
-  });
-
   it("renders product facts and a safe fallback for malformed tool arguments", async () => {
     const products = await render(
       <ProductResultsCard
         args={{
-          products: [{ upc: "0009396651300", name: "Whole Milk", price: 5.49, pickup: true }],
+          title: "Milk matches",
+          products: [
+            {
+              upc: "0009396651300",
+              name: "Whole Milk",
+              brand: "Organic Valley",
+              size: "64 fl oz",
+              price: 5.49,
+              regularPrice: 6.49,
+            },
+          ],
         }}
       />,
     );
@@ -72,9 +59,13 @@ describe("native product results frontend tool", () => {
       .flatMap((node) => node.props.children)
       .join(" ");
 
-    expect(renderedText).toContain("Whole Milk");
+    for (const fact of ["Milk matches", "Whole Milk", "Organic Valley", "64 fl oz"])
+      expect(renderedText).toContain(fact);
     expect(renderedText.replaceAll(" ", "")).toContain("$5.49");
-    expect(renderedText).toContain("Pickup available");
+    expect(renderedText.replaceAll(" ", "")).toContain("$6.49");
+    expect(products.root.findByType("Image").props.source).toEqual({
+      uri: "https://www.kroger.com/product/images/small/front/0009396651300",
+    });
 
     const fallback = await render(<ProductResultsCard args={{ products: [] }} />);
     expect(

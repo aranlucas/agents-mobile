@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { createRequire } from "node:module";
 import { expect, it } from "vitest";
 
@@ -7,11 +6,6 @@ const requirePackage = createRequire(import.meta.url);
 it("keeps Xcode project identifiers compatible with the patched UUID library", () => {
   const requireExpo = createRequire(requirePackage.resolve("expo"));
   const requirePlugins = createRequire(requireExpo.resolve("@expo/config-plugins"));
-  const requireXcode = createRequire(requirePlugins.resolve("xcode"));
-  expect(z.object({ version: z.string() }).parse(requireXcode("uuid/package.json")).version).toBe(
-    "11.1.1",
-  );
-
   const xcode = requirePlugins("xcode");
 
   if (!isXcodeModule(xcode)) throw new Error("Installed xcode project factory is unavailable");

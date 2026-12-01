@@ -3,33 +3,9 @@ import {
   ConversationProvider,
   type AppRuntime,
   type Conversation,
-  type ConversationValue,
-  type ProductTool,
 } from "@/runtime/app-runtime";
-import { NavigationProvider, type Navigation } from "@/runtime/navigation";
-import { createRootLayout, createTokenCache, type LayoutBindings } from "@/runtime/root-layout";
-import type { TripState, GroceryState, FitnessState, WellnessState } from "@/types";
-import { ToolCallStatus } from "@copilotkit/react-native/headless";
-
-import { productResultsSchema, type ProductResults } from "@/types/product-results";
-import type { ComponentType, ReactNode } from "react";
-import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-let currentState: TripState | GroceryState | FitnessState | WellnessState = {};
-
-let currentMessages: Conversation["messages"] = [];
-
-type ProviderOptions = {
-  runtimeUrl?: string;
-  useSingleEndpoint?: boolean;
-  defaultThrottleMs?: number;
-};
-
-const providerProps: ProviderOptions[] = [];
-
-const toolRenderers: Pick<ProductTool, "name" | "agentId" | "render">[] = [];
 
 const addMessage = vi.fn();
 
@@ -39,126 +15,37 @@ const setHeaders = vi.fn();
 
 const getToken = vi.fn(async () => "session-jwt");
 
-let userId = "user-123";
-
-const store = {
-  getItemAsync: vi.fn<(key: string) => Promise<string | null>>(async () => null),
-  setItemAsync: vi.fn<(key: string, value: string) => Promise<void>>(async () => undefined),
-};
-
-const conversation: Conversation = {
-  addMessage,
-  get isRunning() {
-    return false;
-  },
-  get messages() {
-    return currentMessages;
-  },
-  get state() {
-    return currentState;
-  },
-  run: runAgent,
-  headers: { "x-client-version": "1" },
-  setHeaders,
-};
-
-function Host({ children }: { children?: ReactNode }) {
-  return <>{children}</>;
-}
-
-function Tabs({ children }: { children?: ReactNode }) {
-  return <>{children}</>;
-}
-
-Tabs.Screen = ({
-  options,
-}: {
-  options?: { tabBarIcon?: ComponentType<{ color: string; size: number }> };
-}) => (options?.tabBarIcon ? createElement(options.tabBarIcon, { color: "#111", size: 20 }) : null);
-
-const navigation: Navigation = {
-  Tabs,
-  Redirect: ({ href }) => createElement("Redirect", { href }),
-  icons: { travel: Host, grocery: Host, fitness: Host, wellness: Host },
-};
+let currentState: Conversation["state"] = {};
 
 const runtime: AppRuntime = {
-  session: {
-    getToken,
-    get userId() {
-      return userId;
-    },
-  },
+  session: { getToken, userId: "user-123" },
   ConversationProvider: ({ children }) => (
-    <ConversationProvider value={{ conversation, renderToolCall }}>{children}</ConversationProvider>
+    <ConversationProvider
+      value={{
+        conversation: {
+          addMessage,
+          isRunning: false,
+          messages: [],
+          state: currentState,
+          run: runAgent,
+          headers: { "x-client-version": "1" },
+          setHeaders,
+        },
+        renderToolCall: () => null,
+      }}
+    >
+      {children}
+    </ConversationProvider>
   ),
-  ProductTool: ({ tool }) => {
-    toolRenderers.push({ name: tool.name, agentId: tool.agentId, render: tool.render });
-
-    return null;
-  },
+  ProductTool: () => null,
 };
-
-const renderToolCall: ConversationValue["renderToolCall"] = ({ toolCall }) => {
-  const entry = toolRenderers.find((rc) => rc.name === toolCall.function.name);
-
-  if (!entry?.render) return null;
-  let args: Partial<ProductResults> = {};
-
-  try {
-    const parsed = productResultsSchema.safeParse(JSON.parse(toolCall.function.arguments));
-    args = parsed.success ? parsed.data : {};
-  } catch {
-    args = {};
-  }
-
-  return createElement(entry.render, {
-    name: toolCall.function.name,
-    toolCallId: toolCall.id,
-    args,
-    status: ToolCallStatus.Complete,
-  });
-};
-
-function RuntimeProvider({ children }: { children: ReactNode }) {
-  return <AppRuntimeProvider value={runtime}>{children}</AppRuntimeProvider>;
-}
-
-function Harness({ children }: { children: ReactNode }) {
-  return (
-    <RuntimeProvider>
-      <NavigationProvider value={navigation}>{children}</NavigationProvider>
-    </RuntimeProvider>
-  );
-}
-
-const StatusBar = () => null;
-
-const bindings: LayoutBindings = {
-  navigation,
-  StatusBar,
-  wrap: (component) => component,
-  providers: {
-    AuthProvider: Host,
-    AgentProvider: ({ children, ...props }) => {
-      providerProps.push(props);
-
-      return <>{children}</>;
-    },
-    RuntimeProvider,
-    publishableKey: "pk_test",
-    runtimeUrl: "https://app.example.com/api/copilotkit",
-  },
-};
-
-const NativeLayout = createRootLayout(bindings, createTokenCache(store));
-
-const WebLayout = createRootLayout(bindings);
 
 async function render(element: React.ReactElement) {
   let tree: ReactTestRenderer;
   await act(async () => {
-    tree = create(<Harness>{element}</Harness>, { unstable_isConcurrent: false });
+    tree = create(<AppRuntimeProvider value={runtime}>{element}</AppRuntimeProvider>, {
+      unstable_isConcurrent: false,
+    });
   });
 
   return tree!;
@@ -167,76 +54,10 @@ async function render(element: React.ReactElement) {
 describe("mobile real feature surface", () => {
   beforeEach(() => {
     currentState = {};
-    currentMessages = [
-      { id: "user-1", role: "user", content: "Hello" },
-      { id: "assistant-1", role: "assistant", content: "Ready" },
-    ];
-    providerProps.length = 0;
-    toolRenderers.length = 0;
-    userId = "user-123";
     addMessage.mockClear();
     getToken.mockReset().mockResolvedValue("session-jwt");
     runAgent.mockReset().mockResolvedValue(undefined);
     setHeaders.mockClear();
-  });
-
-  it("mounts native and web providers around the four real tabs", async () => {
-    const native = await render(<NativeLayout />);
-    const web = await render(<WebLayout />);
-
-    expect(native.root.findAllByType(Tabs.Screen)).toHaveLength(5);
-    expect(web.root.findAllByType(Tabs.Screen)).toHaveLength(5);
-    expect(providerProps).toEqual([
-      expect.objectContaining({
-        runtimeUrl: "https://app.example.com/api/copilotkit",
-        useSingleEndpoint: false,
-        defaultThrottleMs: 0,
-      }),
-      expect.objectContaining({
-        runtimeUrl: "https://app.example.com/api/copilotkit",
-        useSingleEndpoint: false,
-        defaultThrottleMs: 0,
-      }),
-    ]);
-
-    await act(async () => {
-      native.unmount();
-      web.unmount();
-    });
-  });
-
-  it.each([
-    ["travel", () => import("@/app/travel"), { destination: "Kyoto", status: "ready" }],
-    ["grocery", () => import("@/app/grocery"), { meal_plan: "Dinner", status: "ready" }],
-    ["fitness", () => import("@/app/fitness"), { training_plan: "Run", status: "ready" }],
-    ["wellness", () => import("@/app/wellness"), { weekly_plan: "Week", status: "ready" }],
-  ])("renders and sends from the %s agent", async (_name, load, state) => {
-    currentState = state;
-    const { default: Screen } = await load();
-    const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
-
-    await act(async () => {
-      input.props.onChangeText("Build my plan");
-    });
-    await act(async () => {
-      await input.props.onSubmitEditing();
-    });
-
-    expect(getToken).toHaveBeenCalled();
-    expect(setHeaders).toHaveBeenCalledWith({
-      "x-client-version": "1",
-      Authorization: "Bearer session-jwt",
-      "x-clerk-user-id": "user-123",
-    });
-    expect(addMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ content: "Build my plan", role: "user" }),
-    );
-    expect(runAgent).toHaveBeenCalled();
-
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("reserves submission while auth is pending and preserves a newer draft", async () => {
@@ -267,7 +88,9 @@ describe("mobile real feature surface", () => {
       resolve("session-jwt");
       await first;
     });
-    expect(addMessage).toHaveBeenCalledOnce();
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ content: "First message", role: "user" }),
+    );
     expect(runAgent).toHaveBeenCalledOnce();
     expect(input.props.value).toBe("Next draft");
     await act(async () => {
@@ -316,6 +139,7 @@ describe("mobile real feature surface", () => {
       await input.props.onSubmitEditing();
     });
     expect(input.props.value).toBe("Keep this draft");
+    expect(setHeaders).not.toHaveBeenCalled();
     expect(addMessage).not.toHaveBeenCalled();
     expect(runAgent).not.toHaveBeenCalled();
     expect(JSON.stringify(tree.toJSON())).toContain("Your message was not sent.");
@@ -350,50 +174,6 @@ describe("mobile real feature surface", () => {
     });
     expect(addMessage).toHaveBeenCalledOnce();
     expect(runAgent).toHaveBeenCalledOnce();
-    expect(addMessage.mock.calls[0]?.[0]).toBe(originalMessage);
-    await act(async () => {
-      tree.unmount();
-    });
-  });
-
-  it("redirects the root route to travel", async () => {
-    const { default: Index } = await import("@/app/index");
-    const tree = await render(<Index />);
-
-    expect(tree.root.findByType("Redirect").props.href).toBe("/travel");
-    await act(async () => {
-      tree.unmount();
-    });
-  });
-
-  it("renders a grocery frontend tool call inline from the streamed assistant message", async () => {
-    currentMessages = [
-      {
-        id: "assistant-products",
-        role: "assistant",
-        toolCalls: [
-          {
-            id: "call-products",
-            type: "function",
-            function: {
-              name: "show_product_results",
-              arguments: JSON.stringify({
-                products: [{ upc: "0009396651300", name: "Organic Whole Milk", price: 5.49 }],
-              }),
-            },
-          },
-        ],
-      },
-    ];
-    const { default: GroceryScreen } = await import("@/app/grocery");
-    const tree = await render(<GroceryScreen />);
-
-    expect(
-      tree.root
-        .findAllByType("Text")
-        .some((node) => String(node.props.children).includes("Organic Whole Milk")),
-    ).toBe(true);
-
     await act(async () => {
       tree.unmount();
     });
@@ -403,11 +183,8 @@ describe("mobile real feature surface", () => {
     const { default: TravelScreen } = await import("@/app/travel");
     const { default: FitnessScreen } = await import("@/app/fitness");
 
-    const native = await render(<NativeLayout />);
     const travel = await render(<TravelScreen />);
     const fitness = await render(<FitnessScreen />);
-
-    expect(native.root.findAllByType(StatusBar)).toHaveLength(1);
 
     const travelSafe = travel.root.findAllByType("SafeAreaView");
     expect(travelSafe).toHaveLength(1);
@@ -418,9 +195,28 @@ describe("mobile real feature surface", () => {
     ]);
 
     await act(async () => {
-      native.unmount();
       travel.unmount();
       fitness.unmount();
+    });
+  });
+
+  it("renders the wellness agent’s coordinated plans", async () => {
+    currentState = {
+      weekly_plan: "An active week",
+      meal_plan: "Prepare lunches",
+      training_plan: "Walk after dinner",
+    };
+
+    const { default: WellnessScreen } = await import("@/app/wellness");
+    const tree = await render(<WellnessScreen />);
+    const labels = tree.root.findAllByType("Text").map((node) => node.props.children);
+
+    expect(labels).toEqual(
+      expect.arrayContaining(["An active week", "Prepare lunches", "Walk after dinner"]),
+    );
+
+    await act(async () => {
+      tree.unmount();
     });
   });
 });

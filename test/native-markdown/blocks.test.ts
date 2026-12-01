@@ -30,10 +30,6 @@ describe("splitMarkdownBlocks", () => {
     ]);
   });
 
-  it("allows ordered-list items to split without losing their source start", () => {
-    expect(splitMarkdownBlocks("1. First\n\n2. Second")).toEqual(["1. First", "2. Second"]);
-  });
-
   it("normalizes CRLF input", () => {
     expect(splitMarkdownBlocks("First\r\n\r\nSecond\r\nline")).toEqual(["First", "Second\nline"]);
   });

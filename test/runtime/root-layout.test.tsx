@@ -90,6 +90,15 @@ it("preserves native secure token storage and leaves web cache to Clerk", async 
     "tabs",
   ]);
   expect(auth.at(-2)?.publishableKey).toBe("fixture-key");
+
+  const visibleRoutes = tree!.root
+    .findByType(Native)
+    .findAllByType(Tabs.Screen)
+    .filter((screen) => screen.props.options?.href !== null)
+    .map((screen) => screen.props.name);
+
+  expect(visibleRoutes).toEqual(["travel", "grocery", "fitness", "wellness"]);
+
   const nativeCache = auth.at(-2)?.tokenCache;
   expect(nativeCache).toBeDefined();
   expect(auth.at(-1)?.tokenCache).toBeUndefined();

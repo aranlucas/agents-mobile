@@ -8,7 +8,7 @@ import {
 } from "@/types/product-results";
 import { useAppRuntime } from "@/runtime/app-runtime";
 
-export function krogerProductImageUrl(upc: string): string {
+function krogerProductImageUrl(upc: string): string {
   return `https://www.kroger.com/product/images/small/front/${encodeURIComponent(upc)}`;
 }
 

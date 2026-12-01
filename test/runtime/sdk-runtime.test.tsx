@@ -1,25 +1,25 @@
 import { useEffect } from "react";
 import { CopilotKitProvider, useCopilotKit } from "@copilotkit/react-native/headless";
+import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  AppRuntimeProvider,
-  useConversation,
-  type AppRuntime,
-  type ConversationValue,
-} from "@/runtime/app-runtime";
+import GroceryScreen from "@/app/grocery";
+import { AppProviders } from "@/components/app-providers";
+import { AppRuntimeProvider, type AppRuntime } from "@/runtime/app-runtime";
 import { SdkConversationProvider, SdkProductTool } from "@/runtime/sdk-runtime";
-import { GroceryProductResultsTool } from "@/components/product-results-tool";
-import { runWithCurrentClerkToken } from "@/utils/copilotkit-auth";
 
 const toolCall = {
   id: "products",
   type: "function" as const,
   function: {
     name: "show_product_results",
-    arguments: JSON.stringify({ products: [{ upc: "123", name: "Milk", price: 5 }] }),
+    arguments: JSON.stringify({ products: [{ upc: "123", name: "Organic Whole Milk", price: 5 }] }),
   },
 };
+
+function AuthProvider({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -39,7 +39,6 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
   });
 
   let client: ReturnType<typeof useCopilotKit>["copilotkit"] | undefined;
-  let value: ConversationValue | undefined;
 
   function CaptureClient() {
     const current = useCopilotKit().copilotkit;
@@ -50,37 +49,31 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
     return null;
   }
 
-  function Probe() {
-    const current = useConversation();
-    useEffect(() => {
-      value = current;
-    }, [current]);
-
-    return <>{current.renderToolCall({ toolCall })}</>;
-  }
-
   const runtime: AppRuntime = {
     session: { userId: "fixture-user", getToken: async () => "fixture-token" },
     ConversationProvider: SdkConversationProvider,
     ProductTool: SdkProductTool,
   };
 
+  function RuntimeProvider({ children }: { children: ReactNode }) {
+    return <AppRuntimeProvider value={runtime}>{children}</AppRuntimeProvider>;
+  }
+
   let tree: ReactTestRenderer | undefined;
   await act(async () => {
     tree = create(
-      <CopilotKitProvider
-        runtimeUrl="https://runtime.example.test"
-        useSingleEndpoint={false}
-        defaultThrottleMs={0}
+      <AppProviders
+        bindings={{
+          AuthProvider,
+          AgentProvider: CopilotKitProvider,
+          RuntimeProvider,
+          publishableKey: "fixture-key",
+          runtimeUrl: "https://runtime.example.test",
+        }}
       >
         <CaptureClient />
-        <AppRuntimeProvider value={runtime}>
-          <GroceryProductResultsTool />
-          <SdkConversationProvider agentId="grocery">
-            <Probe />
-          </SdkConversationProvider>
-        </AppRuntimeProvider>
-      </CopilotKitProvider>,
+        <GroceryScreen />
+      </AppProviders>,
     );
   });
   await act(async () => {
@@ -96,31 +89,48 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
   const agent = client.getAgent("grocery");
 
   if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
-  await act(async () => {
-    agent.setState({ status: "ready" });
-    agent.setMessages([{ id: "assistant", role: "assistant", toolCalls: [toolCall] }]);
-  });
-  expect(value?.conversation?.state).toEqual({ status: "ready" });
-  expect(value?.conversation?.messages).toEqual(agent.messages);
-  expect(JSON.stringify(tree.toJSON())).toContain("Milk");
-  const dispatch = vi.spyOn(client, "runAgent").mockResolvedValue(undefined);
-  const conversation = value?.conversation;
 
-  if (!conversation) throw new Error("SDK conversation is missing");
-  await runWithCurrentClerkToken({
-    copilotkit: conversation,
-    ...runtime.session,
-    run: async () => {
-      conversation.addMessage({ id: "question", role: "user", content: "Find milk" });
-      await conversation.run();
-    },
+  const reply = {
+    id: "assistant",
+    role: "assistant" as const,
+    content: "Here are your results.",
+    toolCalls: [toolCall],
+  };
+
+  await act(async () => {
+    agent.setState({ status: "ready", meal_plan: "Dinner" });
+    agent.setMessages([reply]);
   });
-  expect(client.headers).toMatchObject({
+
+  const labels = () => tree.root.findAllByType("Text").map((node) => node.props.children);
+
+  expect(labels()).toContain("Dinner");
+  expect(labels()).toContain("ready");
+  expect(labels()).toContain("Here are your results.");
+  expect(labels()).toContain("Organic Whole Milk");
+
+  let dispatchedHeaders: typeof client.headers | undefined;
+
+  const dispatch = vi.spyOn(client, "runAgent").mockImplementation(async () => {
+    dispatchedHeaders = { ...client.headers };
+  });
+
+  const input = tree.root.findByType("TextInput");
+  await act(async () => {
+    input.props.onChangeText("  Find milk  ");
+  });
+  await act(async () => {
+    await input.props.onSubmitEditing();
+  });
+
+  expect(dispatchedHeaders).toMatchObject({
     Authorization: "Bearer fixture-token",
     "x-clerk-user-id": "fixture-user",
   });
-  expect(agent.messages.at(-1)).toMatchObject({ id: "question", content: "Find milk" });
-  expect(dispatch).toHaveBeenCalledWith({ agent });
+  expect(agent.messages.at(-1)).toMatchObject({ role: "user", content: "Find milk" });
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
+  expect(input.props.value).toBe("");
+  expect(labels()).toContain("Find milk");
   await act(async () => {
     tree?.unmount();
   });
