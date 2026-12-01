@@ -24,7 +24,6 @@
     "typecheck": "tsc --noEmit",
     "check": "expo install --check && pnpm lint && pnpm fmt:check && pnpm typecheck",
     "test": "vitest run",
-    "coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "format": "oxfmt --write ."
   },
