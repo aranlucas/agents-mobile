@@ -123,7 +123,7 @@ describe("NativeMarkdown table rendering", () => {
 });
 
 describe("NativeMarkdown rendering rules", () => {
-  it("makes text selectable by default and supports opting out", async () => {
+  it("makes text selectable", async () => {
     let tree!: ReactTestRenderer;
     await act(async () => {
       tree = create(<NativeMarkdown>Copy this passage.</NativeMarkdown>);
@@ -136,11 +136,6 @@ describe("NativeMarkdown rendering rules", () => {
         .filter((value) => value !== undefined);
 
     expect(selectionFlags()).toEqual([true]);
-
-    await act(async () => {
-      tree.update(<NativeMarkdown selectable={false}>Copy this passage.</NativeMarkdown>);
-    });
-    expect(selectionFlags()).toEqual([false]);
 
     await act(async () => {
       tree.unmount();

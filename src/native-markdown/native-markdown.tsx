@@ -8,7 +8,7 @@ import Markdown, {
 import remend from "remend";
 
 import { splitMarkdownBlocks } from "./blocks";
-import { createMarkdownRules, markdownRules } from "./rules";
+import { markdownRules } from "./rules";
 import { taskListPlugin } from "./task-list-plugin";
 
 export type NativeMarkdownStyle = NonNullable<MarkdownProps["style"]>;
@@ -17,13 +17,10 @@ export type NativeMarkdownProps = {
   children: string;
   isStreaming?: boolean;
   onLinkPress?: (url: string) => boolean;
-  selectable?: boolean;
   style?: NativeMarkdownStyle;
 };
 
 const markdownIt = new MarkdownIt({ typographer: true }).use(taskListPlugin);
-
-const nonSelectableMarkdownRules = createMarkdownRules(false);
 
 type MarkdownBlockProps = {
   children: string;
@@ -49,7 +46,6 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   children,
   isStreaming = false,
   onLinkPress = safeLink,
-  selectable = true,
   style,
 }: NativeMarkdownProps) {
   const mergedStyle = useMemo(() => mergeStyles(style), [style]);
@@ -59,8 +55,6 @@ export const NativeMarkdown = memo(function NativeMarkdown({
     [children, isStreaming],
   );
 
-  const rules = selectable ? markdownRules : nonSelectableMarkdownRules;
-
   if (blocks.length === 0) return null;
 
   return (
@@ -68,7 +62,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
       {blocks.map((block, index) => (
         <MarkdownBlock
           key={index}
-          markdownRules={rules}
+          markdownRules={markdownRules}
           onLinkPress={onLinkPress}
           style={mergedStyle}
         >

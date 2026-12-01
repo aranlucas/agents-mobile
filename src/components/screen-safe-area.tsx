@@ -5,12 +5,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export type ScreenSafeAreaProps = {
   children: ReactNode;
   style: StyleProp<ViewStyle>;
-  top?: boolean;
 };
 
-export function ScreenSafeArea({ children, style, top = true }: ScreenSafeAreaProps) {
+export function ScreenSafeArea({ children, style }: ScreenSafeAreaProps) {
   return (
-    <SafeAreaView style={style} edges={top ? ["top"] : []}>
+    <SafeAreaView style={style} edges={["top"]}>
       {children}
     </SafeAreaView>
   );

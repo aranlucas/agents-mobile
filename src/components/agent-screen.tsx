@@ -36,8 +36,6 @@ type AgentScreenConfig<TState extends AgentState> = {
 type Props<TState extends AgentState> = {
   config: AgentScreenConfig<TState>;
   initialState: TState;
-  /** Skip top inset when a parent already wraps this column. */
-  safeArea?: boolean;
 };
 
 type DisplayMessage = { id: string; role: "user" | "assistant"; content: string };
@@ -106,11 +104,7 @@ export function AgentScreen<TState extends AgentState>(props: Props<TState>) {
   );
 }
 
-function AgentScreenContent<TState extends AgentState>({
-  config,
-  initialState,
-  safeArea = true,
-}: Props<TState>) {
+function AgentScreenContent<TState extends AgentState>({ config, initialState }: Props<TState>) {
   const [input, setInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sendError, setSendError] = useState<string>();
@@ -187,7 +181,7 @@ function AgentScreenContent<TState extends AgentState>({
   const sendDisabled = !input.trim() || !agent || isSubmitting || isLoading;
 
   return (
-    <ScreenSafeArea style={styles.container} top={safeArea}>
+    <ScreenSafeArea style={styles.container}>
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
