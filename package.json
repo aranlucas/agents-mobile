@@ -14,7 +14,6 @@
     "build": "pnpm exec eas build --profile production --platform android --local",
     "build:preview:android": "pnpm exec eas build --profile preview --platform android",
     "build:production:android": "pnpm exec eas build --profile production --platform android",
-    "build:production:all": "pnpm exec eas build --profile production --platform all",
     "build:local:preview:android": "pnpm exec eas env:exec preview \"pnpm exec eas build --profile preview --platform android --local\"",
     "build:local:production:android": "pnpm exec eas env:exec production \"pnpm exec eas build --profile production --platform android --local\"",
     "build:local:production:android:env-file": "sh -c 'if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi; pnpm exec eas build --profile production --platform android --local'",
@@ -24,8 +23,7 @@
     "typecheck": "tsc --noEmit",
     "check": "expo install --check && pnpm lint && pnpm fmt:check && pnpm typecheck",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "format": "oxfmt --write ."
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@clerk/expo": "^4.16.1",
