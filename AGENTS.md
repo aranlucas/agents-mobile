@@ -1,7 +1,7 @@
 # Repository instructions
 
 - Use `pnpm`; run `pnpm check && pnpm test` sequentially when validating changes.
-- The markdown renderer is intentionally local to this app at `src/native-markdown`; keep it tested with the mobile app rather than restoring a workspace dependency.
+- `src/native-markdown` wraps `react-native-markdown-display` with streaming repair, tables and task lists; keep its tests in `test/native-markdown`.
 
 ## Scripts: native first
 
