@@ -184,6 +184,7 @@ function AgentScreenContent<TState extends AgentState>({
   }, [input, isLoading, agent, getToken, userId]);
 
   const summary = config.renderSummary(state);
+  const sendDisabled = !input.trim() || !agent || isSubmitting || isLoading;
 
   return (
     <ScreenSafeArea style={styles.container} top={safeArea}>
@@ -192,21 +193,17 @@ function AgentScreenContent<TState extends AgentState>({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={[styles.header, { borderTopColor: config.accentColor }]}>
-          {
-            // oxlint-disable-next-line typescript/prefer-nullish-coalescing
-            summary ? (
-              summary
-            ) : (
-              <View style={styles.emptyState}>
-                <Text selectable style={styles.emptyTitle}>
-                  {config.title}
-                </Text>
-                <Text selectable style={styles.emptySubtitle}>
-                  {config.subtitle}
-                </Text>
-              </View>
-            )
-          }
+          <View style={styles.heading}>
+            <Text selectable accessibilityRole="header" style={styles.title}>
+              {config.title}
+            </Text>
+            {!summary && (
+              <Text selectable style={styles.subtitle}>
+                {config.subtitle}
+              </Text>
+            )}
+          </View>
+          {summary ? <ScrollView style={styles.summaryScroll}>{summary}</ScrollView> : null}
         </View>
 
         <ScrollView
@@ -267,12 +264,18 @@ function AgentScreenContent<TState extends AgentState>({
             multiline
           />
           <Pressable
-            style={[styles.sendButton, { backgroundColor: config.accentColor }]}
+            style={({ pressed }) => [
+              styles.sendButton,
+              { backgroundColor: sendDisabled ? "#e5e7eb" : config.accentColor },
+              pressed && styles.sendPressed,
+            ]}
             onPress={onSend}
             accessibilityRole="button"
-            disabled={isSubmitting || isLoading}
+            disabled={sendDisabled}
           >
-            <Text style={styles.sendText}>{isSubmitting ? "Sending..." : "Send"}</Text>
+            <Text style={[styles.sendText, sendDisabled && styles.sendDisabledText]}>
+              {isSubmitting ? "Sending…" : "Send"}
+            </Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -299,16 +302,18 @@ export function SummaryCard({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
-  fill: { flex: 1 },
+  fill: { flex: 1, width: "100%", maxWidth: 840, alignSelf: "center" },
   header: {
+    maxHeight: "38%",
     borderTopWidth: 4,
     borderBottomWidth: 1,
     borderBottomColor: "#e8e8e8",
     backgroundColor: "#fff",
   },
-  emptyState: { padding: 24, alignItems: "center", gap: 4 },
-  emptyTitle: { fontSize: 22, fontWeight: "700", color: "#111" },
-  emptySubtitle: { fontSize: 14, color: "#777", textAlign: "center" },
+  heading: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  summaryScroll: { flexGrow: 0, flexShrink: 1 },
+  title: { fontSize: 22, fontWeight: "700", color: "#111" },
+  subtitle: { fontSize: 15, lineHeight: 21, color: "#54595f" },
   messageList: { flex: 1 },
   messageContent: { paddingHorizontal: 12, paddingVertical: 8 },
   bubble: { marginVertical: 4, padding: 10, borderRadius: 12, maxWidth: "85%" },
@@ -328,24 +333,28 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     maxHeight: 120,
     backgroundColor: "#f5f5f5",
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: 16,
     color: "#111",
   },
   sendButton: {
+    minHeight: 44,
+    alignSelf: "flex-end",
     borderRadius: 20,
     paddingHorizontal: 16,
     justifyContent: "center",
   },
+  sendPressed: { opacity: 0.82 },
+  sendDisabledText: { color: "#52575e" },
   sendText: { color: "#fff", fontWeight: "600", fontSize: 14 },
-  summaryCard: { padding: 16, gap: 10 },
+  summaryCard: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
   field: { gap: 2 },
-  fieldLabel: { color: "#777", fontSize: 11, fontWeight: "700", textTransform: "uppercase" },
+  fieldLabel: { color: "#54595f", fontSize: 13, fontWeight: "600" },
   fieldValue: { color: "#111", fontSize: 15, lineHeight: 20 },
 });
 
