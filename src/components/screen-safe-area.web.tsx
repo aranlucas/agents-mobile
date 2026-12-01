@@ -3,7 +3,7 @@ import type { ScreenSafeAreaProps } from "./screen-safe-area";
 
 // Router 58 disables safe-area measurements on web. CSS keeps the inset
 // correct during server rendering and hydration, without another provider.
-export function ScreenSafeArea({ children, style, top = true }: ScreenSafeAreaProps) {
+export function ScreenSafeArea({ children, style }: ScreenSafeAreaProps) {
   return (
     <View style={style}>
       <div
@@ -12,7 +12,7 @@ export function ScreenSafeArea({ children, style, top = true }: ScreenSafeAreaPr
           flexDirection: "column",
           flex: 1,
           minHeight: 0,
-          paddingTop: top ? "env(safe-area-inset-top, 0px)" : 0,
+          paddingTop: "env(safe-area-inset-top, 0px)",
         }}
       >
         {children}
