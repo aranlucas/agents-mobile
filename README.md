@@ -2,10 +2,6 @@
 
 [![CI](https://github.com/aranlucas/agents-mobile/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aranlucas/agents-mobile/actions/workflows/ci.yml)
 
-![Illustration of travel, grocery, fitness, and wellness agent workflows on the move](docs/images/readme-cover.png)
-
-_Concept artwork for the mobile app; it is not a product screenshot._
-
 Expo client for travel, grocery, fitness, and wellness workflows served by the Go [Agents gateway](https://github.com/aranlucas/agents). Each tab pairs a conversation with a summary of the agent's state. Planned features and known bugs are in [ROADMAP.md](ROADMAP.md).
 
 ## Configure the app
