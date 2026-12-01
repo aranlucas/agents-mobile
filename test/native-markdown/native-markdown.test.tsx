@@ -5,8 +5,8 @@ import type { ASTNode } from "react-native-markdown-display";
 import { describe, expect, it, vi } from "vitest";
 
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { NativeMarkdown, prepareMarkdownBlocks } from "@/native-markdown/native-markdown";
-import { createMarkdownRules, markdownRules } from "@/native-markdown/rules";
+import { NativeMarkdown } from "@/native-markdown";
+import { markdownRules } from "@/native-markdown/rules";
 
 describe("NativeMarkdown table rendering", () => {
   it("wraps tables in a nested horizontal scroll view", () => {
@@ -123,30 +123,28 @@ describe("NativeMarkdown table rendering", () => {
 });
 
 describe("NativeMarkdown rendering rules", () => {
-  it("makes text selectable by default and supports opting out", () => {
-    const node = astNode("textgroup", "textgroup", "");
-    const selectable = markdownRules.textgroup?.(node, ["Text"], [], { textgroup: {} });
-
-    const notSelectable = createMarkdownRules(false).textgroup?.(node, ["Text"], [], {
-      textgroup: {},
+  it("makes text selectable by default and supports opting out", async () => {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<NativeMarkdown>Copy this passage.</NativeMarkdown>);
     });
 
-    expect(elementProps(selectable).selectable).toBe(true);
-    expect(elementProps(notSelectable).selectable).toBe(false);
-  });
+    const selectionFlags = () =>
+      tree.root
+        .findAllByType("Text")
+        .map((node) => node.props.selectable)
+        .filter((value) => value !== undefined);
 
-  it("renders checkbox tokens as selectable glyphs", () => {
-    const checked = markdownRules.checkbox?.(astNode("checkbox", "checked", "true"), [], [], {
-      checkbox: {},
+    expect(selectionFlags()).toEqual([true]);
+
+    await act(async () => {
+      tree.update(<NativeMarkdown selectable={false}>Copy this passage.</NativeMarkdown>);
     });
+    expect(selectionFlags()).toEqual([false]);
 
-    const unchecked = markdownRules.checkbox?.(astNode("checkbox", "unchecked", "false"), [], [], {
-      checkbox: {},
+    await act(async () => {
+      tree.unmount();
     });
-
-    expect(elementProps(checked).children).toBe("☑ ");
-    expect(elementProps(checked).selectable).toBe(true);
-    expect(elementProps(unchecked).children).toBe("☐ ");
   });
 
   it("renders fenced code in a labeled horizontal scroller with split styles", () => {
@@ -195,46 +193,71 @@ describe("NativeMarkdown rendering rules", () => {
     expect(code.props.selectable).toBe(true);
     expect(code.props.style[1]).toEqual({ fontFamily: "monospace" });
   });
+});
 
-  it.each([false, true])("preserves ordered numbering with outer bullet list: %s", (nested) => {
-    const item = astNode("list_item", "item", "");
-    item.index = 0;
-    item.markup = ".";
-    const orderedList = astNode("ordered_list", "ordered", "", [], { start: "2" });
+it("renders task list markers, preserving task-like prose", async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<NativeMarkdown>{"[x] Not a task\n\n- [x] Done\n- [ ] Todo"}</NativeMarkdown>);
+  });
 
-    const rendered = markdownRules.list_item?.(
-      item,
-      ["Second"],
-      nested ? [orderedList, astNode("bullet_list", "outer", "")] : [orderedList],
-      {
-        _VIEW_SAFE_list_item: {},
-        _VIEW_SAFE_ordered_list_content: {},
-        list_item: {},
-        ordered_list_icon: {},
-      },
-    );
+  const text = tree.root.findAllByType("Text");
+  const labels = text.map((node) => node.props.children);
+  expect(labels).toContain("[x] Not a task");
+  expect(labels).toContain("Done");
+  expect(labels).toContain("Todo");
+  expect(labels).not.toContain("[x] Done");
+  expect(labels).not.toContain("[ ] Todo");
+  expect(
+    text.filter((node) => node.props.children === "☑ ").map((node) => node.props.selectable),
+  ).toEqual([true]);
+  expect(labels.filter((label) => label === "☐ ")).toHaveLength(1);
 
-    const result = elementWithProps(rendered, z.object({ children: z.array(reactElement) }));
-
-    const icon = elementWithProps(
-      result.props.children[0],
-      z.object({ children: z.array(z.union([z.number(), z.string()])) }),
-    );
-
-    expect(icon?.props.children).toEqual([2, "."]);
+  await act(async () => {
+    tree.unmount();
   });
 });
 
-describe("NativeMarkdown streaming preparation", () => {
-  it("applies remend to the last block only while streaming", () => {
-    expect(prepareMarkdownBlocks("**complete**\n\n**partial", true)).toEqual([
-      "**complete**",
-      "**partial**",
-    ]);
-    expect(prepareMarkdownBlocks("**complete**\n\n**partial", false)).toEqual([
-      "**complete**",
-      "**partial",
-    ]);
+it("preserves ordered-list numbering across blocks and inside a bullet list", async () => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(
+      <NativeMarkdown>
+        {"1. First\n\n2. Second\n\n- Outer\n\n  7. Nested\n  8. Also nested"}
+      </NativeMarkdown>,
+    );
+  });
+
+  const labels = tree.root.findAllByType("Text").map((node) => node.props.children);
+  expect(labels).toContainEqual([1, "."]);
+  expect(labels).toContainEqual([2, "."]);
+  expect(labels).toContainEqual([7, "."]);
+  expect(labels).toContainEqual([8, "."]);
+
+  await act(async () => {
+    tree.unmount();
+  });
+});
+
+it("repairs incomplete formatting on the live block until streaming ends", async () => {
+  const markdown = "**previous\n\n**live";
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
+  });
+
+  const labels = () => tree.root.findAllByType("Text").map((node) => node.props.children);
+  expect(labels()).toContain("**previous");
+  expect(labels()).toContain("live");
+  expect(labels()).not.toContain("**live");
+
+  await act(async () => {
+    tree.update(<NativeMarkdown>{markdown}</NativeMarkdown>);
+  });
+  expect(labels()).toContain("**live");
+
+  await act(async () => {
+    tree.unmount();
   });
 });
 
@@ -277,13 +300,6 @@ function cellDimensions(value: ReactNode) {
       alignItems: z.string().optional(),
     })
     .parse(element.props.style[1]);
-}
-
-function elementProps(value: ReactNode) {
-  return elementWithProps(
-    value,
-    z.object({ selectable: z.boolean().optional(), children: z.unknown().optional() }),
-  ).props;
 }
 
 it("renders images through the installed FitImage lifecycle without native networking", async () => {

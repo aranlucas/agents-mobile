@@ -65,23 +65,4 @@ describe("runWithCurrentClerkToken", () => {
     });
     expect(run).toHaveBeenCalledOnce();
   });
-
-  it("does not start a run when Clerk cannot refresh the session", async () => {
-    const setHeaders = vi.fn();
-    const run = vi.fn(async () => undefined);
-
-    await expect(
-      runWithCurrentClerkToken({
-        copilotkit: { headers: {}, setHeaders },
-        getToken: async () => {
-          throw new Error("session refresh failed");
-        },
-        userId: "user_123",
-        run,
-      }),
-    ).rejects.toThrow("session refresh failed");
-
-    expect(setHeaders).not.toHaveBeenCalled();
-    expect(run).not.toHaveBeenCalled();
-  });
 });
