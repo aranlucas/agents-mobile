@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, Fragment, type ReactElement } from "react";
 import type { ImageProps, TextStyle, ViewStyle as NativeViewStyle } from "react-native";
 // Minimal `react-native` stub for running unit tests under Node. The host
 // component names keep react-test-renderer traversal simple.
@@ -14,6 +14,27 @@ export const TextInput = "TextInput";
 export const Pressable = "Pressable";
 
 export const ScrollView = "ScrollView";
+
+export function FlatList<T>({
+  data,
+  keyExtractor,
+  renderItem,
+  ListFooterComponent,
+}: {
+  data: readonly T[];
+  keyExtractor: (item: T) => string;
+  renderItem: (row: { item: T; index: number }) => ReactElement | null;
+  ListFooterComponent?: ReactElement | null;
+}) {
+  return createElement(
+    Fragment,
+    null,
+    data.map((item, index) =>
+      createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item, index })),
+    ),
+    ListFooterComponent,
+  );
+}
 
 // Native image sizing has no network implementation in Node. The real FitImage
 // lifecycle still runs and handles this native failure callback.

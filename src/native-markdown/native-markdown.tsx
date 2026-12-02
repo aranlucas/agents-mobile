@@ -59,33 +59,39 @@ export const NativeMarkdown = memo(function NativeMarkdown({
 
   return (
     <View>
-      {blocks.map((block, index) => (
+      {blocks.map((block) => (
         <MarkdownBlock
-          key={index}
+          key={block.key}
           markdownRules={markdownRules}
           onLinkPress={onLinkPress}
           style={mergedStyle}
         >
-          {block}
+          {block.content}
         </MarkdownBlock>
       ))}
     </View>
   );
 });
 
-function prepareMarkdownBlocks(markdown: string, isStreaming = false): string[] {
+function prepareMarkdownBlocks(markdown: string, isStreaming = false) {
   // Reference definitions belong to the entire document, including definitions
   // nested in lists/quotes. Keep their parser context together. False positives
   // (e.g. code containing ]:) only opt out of block memoization.
   const blocks = markdown.includes("]:") ? [markdown] : splitMarkdownBlocks(markdown);
 
-  if (!isStreaming || blocks.length === 0) return blocks;
+  const occurrences = new Map<string, number>();
 
-  const repairedBlocks = [...blocks];
-  const lastIndex = repairedBlocks.length - 1;
-  repairedBlocks[lastIndex] = remend(repairedBlocks[lastIndex] ?? "");
+  return blocks.map((content, index) => {
+    if (isStreaming && index === blocks.length - 1) {
+      // Keep the growing block mounted as each token arrives.
+      return { key: `streaming-${index}`, content: remend(content) };
+    }
 
-  return repairedBlocks;
+    const occurrence = occurrences.get(content) ?? 0;
+    occurrences.set(content, occurrence + 1);
+
+    return { key: `${occurrence}:${content}`, content };
+  });
 }
 
 const monospaceFont = Platform.select({ ios: "Menlo", default: "monospace" });

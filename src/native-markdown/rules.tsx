@@ -91,9 +91,11 @@ const listItemRule: RenderFunction = (
   );
 };
 
+const textProperties = new Set(textStyleProps);
+
 function pickTextStyle(style: TextStyle & ViewStyle): TextStyle {
   return Object.fromEntries(
-    Object.entries(style).filter(([property]) => textStyleProps.includes(property)),
+    Object.entries(style).filter(([property]) => textProperties.has(property)),
   );
 }
 
