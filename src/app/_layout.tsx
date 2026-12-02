@@ -9,4 +9,6 @@ import * as SecureStore from "expo-secure-store";
 import { createRootLayout, createTokenCache } from "@/runtime/root-layout";
 import { productionBindings } from "@/runtime/production";
 
-export default createRootLayout(productionBindings, createTokenCache(SecureStore));
+const RootLayout = createRootLayout(productionBindings, createTokenCache(SecureStore));
+
+export default RootLayout;

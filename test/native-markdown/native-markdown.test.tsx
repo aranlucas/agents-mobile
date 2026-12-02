@@ -297,12 +297,11 @@ function cellDimensions(value: ReactNode) {
     .parse(element.props.style[1]);
 }
 
-it("renders images through the installed FitImage lifecycle without native networking", async () => {
+it("preserves an image loading in a markdown block when a paragraph is inserted before it", async () => {
+  const markdown = "![Milk](https://images.example.test/milk.png)";
   let tree: ReactTestRenderer;
   await act(async () => {
-    tree = create(
-      <NativeMarkdown>{"![Milk](https://images.example.test/milk.png)"}</NativeMarkdown>,
-    );
+    tree = create(<NativeMarkdown>{markdown}</NativeMarkdown>);
   });
   const image = tree!.root.findByType("Image");
   expect(image.props.source).toEqual({ uri: "https://images.example.test/milk.png" });
@@ -313,7 +312,11 @@ it("renders images through the installed FitImage lifecycle without native netwo
   });
   expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(1);
   await act(async () => {
-    image.props.onLoad();
+    tree.update(<NativeMarkdown>{`Product matches\n\n${markdown}`}</NativeMarkdown>);
+  });
+  expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(1);
+  await act(async () => {
+    tree!.root.findByType("Image").props.onLoad();
   });
   expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(0);
   await act(async () => {

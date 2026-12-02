@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -117,7 +117,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
       mounted.current = false;
     };
   }, []);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<FlatList<DisplayItem>>(null);
 
   const { session } = useAppRuntime();
   const { conversation: agent, renderToolCall } = useConversation();
@@ -171,10 +171,10 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
           : "Your message was not sent. Check your connection and sign-in, then try again.",
       );
-    } finally {
-      submitting.current = false;
-      setIsSubmitting(false);
     }
+
+    submitting.current = false;
+    setIsSubmitting(false);
   }, [input, isLoading, agent, getToken, userId]);
 
   const summary = config.renderSummary(state);
@@ -200,26 +200,22 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           {summary ? <ScrollView style={styles.summaryScroll}>{summary}</ScrollView> : null}
         </View>
 
-        <ScrollView
+        <FlatList
+          data={messages}
+          keyExtractor={(item) => item.id}
           ref={scrollRef}
           style={styles.messageList}
           contentContainerStyle={styles.messageContent}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
-        >
-          {messages.map((m, index) => {
+          renderItem={({ item: m, index }) => {
             if ("kind" in m) {
               const rendered = renderToolCall({ toolCall: m.toolCall });
 
-              return rendered ? (
-                <View key={m.id} style={styles.toolCall}>
-                  {rendered}
-                </View>
-              ) : null;
+              return rendered ? <View style={styles.toolCall}>{rendered}</View> : null;
             }
 
             return (
               <View
-                key={m.id}
                 style={[styles.bubble, m.role === "user" ? styles.userBubble : styles.agentBubble]}
               >
                 {m.role === "user" ? (
@@ -236,9 +232,9 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
                 )}
               </View>
             );
-          })}
-          {isLoading && <ActivityIndicator style={styles.loading} />}
-        </ScrollView>
+          }}
+          ListFooterComponent={isLoading ? <ActivityIndicator style={styles.loading} /> : undefined}
+        />
 
         {sendError && (
           <Text selectable accessibilityRole="alert" style={styles.sendError}>

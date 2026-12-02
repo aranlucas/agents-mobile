@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, StyleSheet, Text, View } from "react-native";
 import { ToolCallStatus } from "@copilotkit/react-native/headless";
 import {
   PRODUCT_RESULTS_TOOL_NAME,
@@ -92,15 +92,14 @@ export function ProductResultsCard({
         </View>
         {loading ? <ActivityIndicator color="#15803d" /> : null}
       </View>
-      <ScrollView
+      <FlatList
+        data={parsed.data.products}
+        keyExtractor={(product) => product.upc}
+        renderItem={({ item }) => <ProductCard product={item} />}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.productList}
-      >
-        {parsed.data.products.map((product) => (
-          <ProductCard key={product.upc} product={product} />
-        ))}
-      </ScrollView>
+      />
     </View>
   );
 }
