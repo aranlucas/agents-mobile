@@ -16,65 +16,7 @@ import {
   type RenderRules,
 } from "react-native-markdown-display";
 
-export function createMarkdownRules(selectable = true): RenderRules {
-  return {
-    table: (node, children, _parentNodes, styles) => (
-      <ScrollView
-        horizontal
-        key={node.key}
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator
-        style={[styles.tableScroller, tableScrollerLayoutStyle]}
-      >
-        <View style={styles._VIEW_SAFE_table}>{children}</View>
-      </ScrollView>
-    ),
-    tr: (node, children, parentNodes, styles) => (
-      <View
-        key={node.key}
-        style={[styles._VIEW_SAFE_tr, isLastTableRow(node, parentNodes) && lastTableRowStyle]}
-      >
-        {children}
-      </View>
-    ),
-    th: (node, children, parentNodes, styles) => (
-      <View
-        key={node.key}
-        style={[styles._VIEW_SAFE_th, tableCellStyle(node, parentNodes, styles)]}
-      >
-        {children}
-      </View>
-    ),
-    td: (node, children, parentNodes, styles) => (
-      <View
-        key={node.key}
-        style={[styles._VIEW_SAFE_td, tableCellStyle(node, parentNodes, styles)]}
-      >
-        {children}
-      </View>
-    ),
-    textgroup: (node, children, _parentNodes, styles) => (
-      <Text key={node.key} selectable={selectable} style={styles.textgroup}>
-        {children}
-      </Text>
-    ),
-    code_inline: (node, _children, _parentNodes, styles, inheritedStyles = {}) => (
-      <Text key={node.key} selectable={selectable} style={[inheritedStyles, styles.code_inline]}>
-        {node.content}
-      </Text>
-    ),
-    code_block: codeBlockRule("code_block", selectable),
-    fence: codeBlockRule("fence", selectable),
-    checkbox: (node, _children, _parentNodes, styles) => (
-      <Text key={node.key} selectable={selectable} style={styles.checkbox}>
-        {node.content === "true" ? "☑ " : "☐ "}
-      </Text>
-    ),
-    list_item: listItemRule,
-  };
-}
-
-function codeBlockRule(styleKey: "code_block" | "fence", selectable: boolean): RenderFunction {
+function codeBlockRule(styleKey: "code_block" | "fence"): RenderFunction {
   return (node, _children, _parentNodes, styles, inheritedStyles = {}) => {
     const flattenedStyle: TextStyle & ViewStyle = StyleSheet.flatten(styles[styleKey]) ?? {};
     const containerStyle = removeTextStyleProps(flattenedStyle);
@@ -90,7 +32,7 @@ function codeBlockRule(styleKey: "code_block" | "fence", selectable: boolean): R
           showsHorizontalScrollIndicator
           style={styles.codeScroller}
         >
-          <Text selectable={selectable} style={[inheritedStyles, textStyle]}>
+          <Text selectable style={[inheritedStyles, textStyle]}>
             {trimTrailingNewline(node.content)}
           </Text>
         </ScrollView>
@@ -149,9 +91,11 @@ const listItemRule: RenderFunction = (
   );
 };
 
+const textProperties = new Set(textStyleProps);
+
 function pickTextStyle(style: TextStyle & ViewStyle): TextStyle {
   return Object.fromEntries(
-    Object.entries(style).filter(([property]) => textStyleProps.includes(property)),
+    Object.entries(style).filter(([property]) => textProperties.has(property)),
   );
 }
 
@@ -316,4 +260,52 @@ function nodeText(node: ASTNode): string {
   return node.children.map(nodeText).join("");
 }
 
-export const markdownRules = createMarkdownRules();
+export const markdownRules: RenderRules = {
+  table: (node, children, _parentNodes, styles) => (
+    <ScrollView
+      horizontal
+      key={node.key}
+      nestedScrollEnabled
+      showsHorizontalScrollIndicator
+      style={[styles.tableScroller, tableScrollerLayoutStyle]}
+    >
+      <View style={styles._VIEW_SAFE_table}>{children}</View>
+    </ScrollView>
+  ),
+  tr: (node, children, parentNodes, styles) => (
+    <View
+      key={node.key}
+      style={[styles._VIEW_SAFE_tr, isLastTableRow(node, parentNodes) && lastTableRowStyle]}
+    >
+      {children}
+    </View>
+  ),
+  th: (node, children, parentNodes, styles) => (
+    <View key={node.key} style={[styles._VIEW_SAFE_th, tableCellStyle(node, parentNodes, styles)]}>
+      {children}
+    </View>
+  ),
+  td: (node, children, parentNodes, styles) => (
+    <View key={node.key} style={[styles._VIEW_SAFE_td, tableCellStyle(node, parentNodes, styles)]}>
+      {children}
+    </View>
+  ),
+  textgroup: (node, children, _parentNodes, styles) => (
+    <Text key={node.key} selectable style={styles.textgroup}>
+      {children}
+    </Text>
+  ),
+  code_inline: (node, _children, _parentNodes, styles, inheritedStyles = {}) => (
+    <Text key={node.key} selectable style={[inheritedStyles, styles.code_inline]}>
+      {node.content}
+    </Text>
+  ),
+  code_block: codeBlockRule("code_block"),
+  fence: codeBlockRule("fence"),
+  checkbox: (node, _children, _parentNodes, styles) => (
+    <Text key={node.key} selectable style={styles.checkbox}>
+      {node.content === "true" ? "☑ " : "☐ "}
+    </Text>
+  ),
+  list_item: listItemRule,
+};

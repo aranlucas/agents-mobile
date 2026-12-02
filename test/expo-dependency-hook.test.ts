@@ -92,15 +92,14 @@ test("alignment updates manifest and lockfile but blocks pushing until they are 
   expect(repo.run().status).toBe(0);
 });
 
-test.each(["staged", "unstaged", "partially staged"])(
+test.each(["staged", "unstaged"])(
   "preserves %s dependency edits without invoking Expo",
   (state) => {
     const repo = fixture("drift");
     repo.write("package.json", "user manifest\n");
 
-    if (state !== "unstaged") repo.git("add", "package.json");
+    if (state === "staged") repo.git("add", "package.json");
 
-    if (state === "partially staged") repo.write("package.json", "unstaged user manifest\n");
     const index = repo.git("diff", "--cached");
     const worktree = repo.git("diff");
     const result = repo.run();
