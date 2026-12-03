@@ -37,3 +37,32 @@ pnpm check && pnpm test
 EAS build profiles are in [`eas.json`](eas.json). Husky's `pre-commit` hook runs lint-staged; its `pre-push` hook runs `expo install --fix` and stops the push if that changes `package.json` or `pnpm-lock.yaml`, or if either already has uncommitted edits.
 
 CI runs `pnpm check` and `pnpm test`, builds a release Android APK, and runs one scripted conversation on an Android emulator. That emulator build swaps Clerk and the gateway for in-app fakes (`AUDIT_E2E=1`, see [`e2e/`](e2e)), so it does not test real sign-in or gateway calls.
+
+Use a clean checkout for the local CI jobs. Install JDK 17 and Android NDK `27.1.12297006`. For the native journey, boot one API 36 Google APIs Pixel 7 emulator with animations disabled. Use `x86_64` on Linux x64 or `arm64-v8a` on Apple silicon.
+
+```sh
+export CI=1 EXPO_NO_DOTENV=1 EXPO_NO_TELEMETRY=1
+pnpm install --frozen-lockfile
+pnpm check && pnpm test
+```
+
+Build the release APK for both supported ABIs.
+
+```sh
+export EAS_BUILD_PLATFORM=android SENTRY_DISABLE_AUTO_UPLOAD=true
+pnpm exec expo prebuild --clean --platform android --no-install
+(cd android && ./gradlew assembleRelease --no-daemon --build-cache \
+  '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=512m' \
+  -PreactNativeArchitectures=arm64-v8a,x86_64)
+```
+
+Generate a separate fixture APK and run the journey. Set `ANDROID_E2E_ABI` to `arm64-v8a` when using an arm64 emulator.
+
+```sh
+export AUDIT_E2E=1
+pnpm exec expo prebuild --clean --platform android --no-install
+(cd android && ./gradlew assembleRelease --no-daemon --build-cache \
+  -PreactNativeArchitectures="${ANDROID_E2E_ABI:-x86_64}")
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+pnpm exec e2e run --target android --reporter list,junit --trace=on --video=retain-on-failure
+```
