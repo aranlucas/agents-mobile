@@ -5,6 +5,16 @@ import { join, resolve } from "node:path";
 import { afterEach, expect, test } from "vitest";
 
 const hook = resolve(".husky/pre-push");
+const gitEnvironment = { ...process.env };
+
+// A push hook inherits the caller's Git directory and repository configuration.
+for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], {
+  encoding: "utf8",
+})
+  .trim()
+  .split("\n")) {
+  delete gitEnvironment[name];
+}
 
 const directories: string[] = [];
 
@@ -18,7 +28,7 @@ function fixture(mode = "aligned") {
   directories.push(directory);
 
   const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: directory, encoding: "utf8" });
+    execFileSync("git", args, { cwd: directory, encoding: "utf8", env: gitEnvironment });
 
   git("init", "--quiet");
   git("config", "core.hooksPath", "/dev/null");
@@ -44,6 +54,12 @@ case "$*" in
       failure) exit 7 ;;
     esac
     ;;
+  check)
+    if [ "$EXPO_HOOK_TEST_MODE" = check-failure ]; then exit 8; fi
+    ;;
+  test)
+    if [ "$EXPO_HOOK_TEST_MODE" = test-failure ]; then exit 9; fi
+    ;;
 esac
 `,
     { mode: 0o755 },
@@ -58,8 +74,8 @@ esac
         cwd: directory,
         encoding: "utf8",
         env: {
-          ...process.env,
-          PATH: `${join(directory, "bin")}:${process.env.PATH}`,
+          ...gitEnvironment,
+          PATH: `${join(directory, "bin")}:${gitEnvironment.PATH}`,
           EXPO_HOOK_TEST_MODE: mode,
         },
       }),
@@ -74,7 +90,7 @@ test("aligned dependencies allow a push without changing unrelated staged or uns
   const index = repo.git("diff", "--cached");
   const worktree = repo.git("diff");
   expect(repo.run().status).toBe(0);
-  expect(repo.read("calls.log")).toBe("exec expo install --fix\n");
+  expect(repo.read("calls.log")).toBe("exec expo install --fix\ncheck\ntest\n");
   expect(repo.git("diff", "--cached")).toBe(index);
   expect(repo.git("diff")).toBe(worktree);
 });
@@ -115,6 +131,18 @@ test("a resolver failure blocks the push", () => {
   expect(repo.run().status).toBe(7);
   expect(repo.read("calls.log")).toBe("exec expo install --fix\n");
   expect(repo.git("diff")).toBe("");
+});
+
+test("the pre-push hook stops when the CI checks fail", () => {
+  const repo = fixture("check-failure");
+  expect(repo.run().status).toBe(8);
+  expect(repo.read("calls.log")).toBe("exec expo install --fix\ncheck\n");
+});
+
+test("a failed test suite blocks the push", () => {
+  const repo = fixture("test-failure");
+  expect(repo.run().status).toBe(9);
+  expect(repo.read("calls.log")).toBe("exec expo install --fix\ncheck\ntest\n");
 });
 
 test("lockfile-only edits also block alignment without changing the index", () => {

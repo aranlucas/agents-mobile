@@ -12,3 +12,5 @@ if ! git diff --quiet HEAD -- package.json pnpm-lock.yaml; then
   echo "Expo aligned dependencies. Review and commit package.json and pnpm-lock.yaml, then push again." >&2
   exit 1
 fi
+
+CI=1 pnpm check && CI=1 pnpm test
