@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode, type ComponentType } from "react";
+import { createContext, useContext, useState, type ReactNode, type ComponentType } from "react";
 import type { ToolCall, useFrontendTool, useAgent } from "@copilotkit/react-native/headless";
 import type { ProductResults } from "@/types/product-results";
 import type { AgentId } from "@/types";
@@ -29,6 +29,20 @@ export type AppRuntime = {
 
 const RuntimeContext = createContext<AppRuntime | null>(null);
 
+type Drafts = Partial<Record<AgentId, string>>;
+
+const DraftContext = createContext<[Drafts, React.Dispatch<React.SetStateAction<Drafts>>] | null>(
+  null,
+);
+
+export function useAgentDrafts() {
+  const drafts = useContext(DraftContext);
+
+  if (!drafts) throw new Error("AppRuntimeProvider is required");
+
+  return drafts;
+}
+
 export function AppRuntimeProvider({
   value,
   children,
@@ -36,7 +50,14 @@ export function AppRuntimeProvider({
   value: AppRuntime;
   children: ReactNode;
 }) {
-  return <RuntimeContext value={value}>{children}</RuntimeContext>;
+  // The runtime survives tab remounts and is recreated when the account changes.
+  const drafts = useState<Drafts>({});
+
+  return (
+    <RuntimeContext value={value}>
+      <DraftContext value={drafts}>{children}</DraftContext>
+    </RuntimeContext>
+  );
 }
 
 export function useAppRuntime(): AppRuntime {
