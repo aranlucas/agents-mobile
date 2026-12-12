@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { ScreenSafeArea } from "@/components/screen-safe-area";
-import { useAppRuntime, useConversation } from "@/runtime/app-runtime";
+import { useAgentDrafts, useAppRuntime, useConversation } from "@/runtime/app-runtime";
 import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
 import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
 import type { FitnessState, GroceryState, TripState, WellnessState } from "@/types";
@@ -105,7 +105,9 @@ export function AgentScreen<TState extends AgentState>(props: Props<TState>) {
 }
 
 function AgentScreenContent<TState extends AgentState>({ config, initialState }: Props<TState>) {
-  const [input, setInput] = useState("");
+  const [drafts, setDrafts] = useAgentDrafts();
+  const agentId = config.id;
+  const input = drafts[agentId] ?? "";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sendError, setSendError] = useState<string>();
   const submitting = useRef(false);
@@ -160,7 +162,9 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           });
           added = true;
           // Do not erase a newer draft typed while authentication was pending.
-          setInput((current) => (current === input ? "" : current));
+          setDrafts((current) =>
+            current[agentId] === input ? { ...current, [agentId]: "" } : current,
+          );
 
           return agent.run();
         },
@@ -175,7 +179,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
 
     submitting.current = false;
     setIsSubmitting(false);
-  }, [input, isLoading, agent, getToken, userId]);
+  }, [input, isLoading, agent, getToken, userId, agentId, setDrafts]);
 
   const summary = config.renderSummary(state);
   const sendDisabled = !input.trim() || !agent || isSubmitting || isLoading;
@@ -245,7 +249,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           <TextInput
             style={styles.input}
             value={input}
-            onChangeText={setInput}
+            onChangeText={(text) => setDrafts((current) => ({ ...current, [agentId]: text }))}
             accessibilityLabel="Message"
             placeholder={config.placeholder}
             placeholderTextColor="#777"
