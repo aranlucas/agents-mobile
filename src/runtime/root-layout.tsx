@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { TokenCache } from "@clerk/expo";
+import type { TokenCache } from "@/shared-auth";
 import { AppProviders, type ProviderBindings } from "@/components/app-providers";
 import { AppTabs } from "@/components/app-tabs";
 import { NavigationProvider, type Navigation } from "./navigation";

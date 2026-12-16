@@ -125,7 +125,6 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
 
   expect(dispatchedHeaders).toMatchObject({
     Authorization: "Bearer fixture-token",
-    "x-clerk-user-id": "fixture-user",
   });
   expect(agent.messages.at(-1)).toMatchObject({ role: "user", content: "Find milk" });
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });

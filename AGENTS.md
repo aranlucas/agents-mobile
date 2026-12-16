@@ -20,7 +20,7 @@ Prefer existing dependencies, then actively maintained, widely adopted, typed li
 
 - Runtime validation → zod for agent configuration and tool payloads.
 - Secure token storage → expo-secure-store.
-- Authentication → @clerk/expo.
+- Authentication → Better Auth with Expo PKCE.
 
 ## Tests
 

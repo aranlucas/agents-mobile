@@ -1,10 +1,11 @@
-import type { TokenCache } from "@clerk/expo";
+import type { TokenCache } from "@/shared-auth";
 import type { ComponentType, ReactNode } from "react";
 
 export type ProviderBindings = {
   AuthProvider: ComponentType<{
     children: ReactNode;
-    publishableKey: string;
+    runtimeUrl: string;
+    clientId: string;
     tokenCache?: TokenCache;
   }>;
   AgentProvider: ComponentType<{
@@ -14,7 +15,7 @@ export type ProviderBindings = {
     useSingleEndpoint: boolean;
   }>;
   RuntimeProvider: ComponentType<{ children: ReactNode }>;
-  publishableKey: string;
+  clientId: string;
   runtimeUrl: string;
 };
 
@@ -27,10 +28,10 @@ export function AppProviders({
   tokenCache?: TokenCache;
   bindings: ProviderBindings;
 }) {
-  const { AuthProvider, AgentProvider, RuntimeProvider, publishableKey, runtimeUrl } = bindings;
+  const { AuthProvider, AgentProvider, RuntimeProvider, clientId, runtimeUrl } = bindings;
 
   return (
-    <AuthProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+    <AuthProvider runtimeUrl={runtimeUrl} clientId={clientId} tokenCache={tokenCache}>
       <AgentProvider defaultThrottleMs={0} runtimeUrl={runtimeUrl} useSingleEndpoint={false}>
         <RuntimeProvider>{children}</RuntimeProvider>
       </AgentProvider>

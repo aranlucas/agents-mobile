@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { runWithCurrentClerkToken } from "@/utils/copilotkit-auth";
+import { runWithCurrentToken } from "@/utils/copilotkit-auth";
 
-describe("runWithCurrentClerkToken", () => {
-  it("refreshes Clerk auth before starting every agent run", async () => {
+describe("runWithCurrentToken", () => {
+  it("refreshes shared auth auth before starting every agent run", async () => {
     const calls: string[] = [];
 
     const setHeaders = vi.fn((headers: Record<string, string | null | undefined>) => {
-      calls.push(`headers:${headers.Authorization}:${headers["x-clerk-user-id"]}`);
+      calls.push(`headers:${headers.Authorization}`);
     });
 
     const getToken = vi.fn(async () => {
@@ -21,7 +21,7 @@ describe("runWithCurrentClerkToken", () => {
       return "complete";
     });
 
-    const result = await runWithCurrentClerkToken({
+    const result = await runWithCurrentToken({
       copilotkit: {
         headers: { "x-client-version": "1" },
         setHeaders,
@@ -35,21 +35,19 @@ describe("runWithCurrentClerkToken", () => {
     expect(setHeaders).toHaveBeenCalledWith({
       "x-client-version": "1",
       Authorization: "Bearer fresh-session-jwt",
-      "x-clerk-user-id": "user_123",
     });
-    expect(calls).toEqual(["token", "headers:Bearer fresh-session-jwt:user_123", "run"]);
+    expect(calls).toEqual(["token", "headers:Bearer fresh-session-jwt", "run"]);
   });
 
-  it("clears stale identity headers when Clerk has no active token", async () => {
+  it("clears stale identity headers when shared auth has no active token", async () => {
     const setHeaders = vi.fn();
     const run = vi.fn(async () => undefined);
 
     await expect(
-      runWithCurrentClerkToken({
+      runWithCurrentToken({
         copilotkit: {
           headers: {
             Authorization: "Bearer expired",
-            "x-clerk-user-id": "user_old",
             "x-client-version": "1",
           },
           setHeaders,
@@ -62,7 +60,6 @@ describe("runWithCurrentClerkToken", () => {
 
     expect(setHeaders).toHaveBeenCalledWith({
       Authorization: undefined,
-      "x-clerk-user-id": undefined,
       "x-client-version": "1",
     });
     expect(run).not.toHaveBeenCalled();

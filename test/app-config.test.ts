@@ -18,7 +18,7 @@ function readExpoConfig(extraEnv: Record<string, string>) {
     .object({
       extra: z
         .object({
-          clerkPublishableKey: z.string().optional(),
+          authClientId: z.string().optional(),
           copilotKitRuntimeUrl: z.string().optional(),
         })
         .optional(),
@@ -30,13 +30,13 @@ function readExpoConfig(extraEnv: Record<string, string>) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Expo app config", () => {
-  it("embeds Clerk and CopilotKit runtime values from EAS environment variables", () => {
+  it("embeds shared auth and CopilotKit runtime values from EAS environment variables", () => {
     const config = readExpoConfig({
-      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_eas",
+      EXPO_PUBLIC_AUTH_CLIENT_ID: "fixture-client",
       EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL: "https://app.example.com/api/copilotkit",
     });
 
-    assert.equal(config.extra?.clerkPublishableKey, "pk_test_eas");
+    assert.equal(config.extra?.authClientId, "fixture-client");
     assert.equal(config.extra?.copilotKitRuntimeUrl, "https://app.example.com/api/copilotkit");
   });
 

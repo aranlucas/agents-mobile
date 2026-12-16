@@ -227,7 +227,7 @@ describe("mobile real feature surface", () => {
     expect(runAgent).not.toHaveBeenCalled();
   });
 
-  it("keeps an unsent draft and displays recovery when Clerk returns no token", async () => {
+  it("keeps an unsent draft and displays recovery when shared auth returns no token", async () => {
     getToken.mockResolvedValueOnce(null);
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);

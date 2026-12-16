@@ -7,7 +7,6 @@ overrides:
   "xcode@3>uuid": "11.1.1"
 
 allowBuilds:
-  "@clerk/shared": true
   "@scarf/scarf": false
   "@sentry/cli": false
   browser-tabs-lock: false

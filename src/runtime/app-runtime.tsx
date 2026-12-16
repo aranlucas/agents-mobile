@@ -4,6 +4,7 @@ import type { ProductResults } from "@/types/product-results";
 import type { AgentId } from "@/types";
 
 export type Session = {
+  shoppingToken?: string;
   userId: string | null | undefined;
   getToken: () => Promise<string | null>;
 };

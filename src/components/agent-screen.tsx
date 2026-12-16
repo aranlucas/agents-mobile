@@ -19,7 +19,7 @@ import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
 import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
 import type { FitnessState, GroceryState, TripState, WellnessState } from "@/types";
 import type { AgentId } from "@/types";
-import { runWithCurrentClerkToken, SignedOutError } from "@/utils/copilotkit-auth";
+import { runWithCurrentToken, SignedOutError } from "@/utils/copilotkit-auth";
 
 type AgentState = TripState | GroceryState | FitnessState | WellnessState;
 
@@ -123,7 +123,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
 
   const { session } = useAppRuntime();
   const { conversation: agent, renderToolCall } = useConversation();
-  const { getToken, userId } = session;
+  const { getToken, userId, shoppingToken } = session;
 
   const messages = (agent?.messages ?? []).flatMap(toDisplayItems);
 
@@ -142,7 +142,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
     let added = false;
 
     try {
-      await runWithCurrentClerkToken({
+      await runWithCurrentToken({
         copilotkit: agent,
         getToken: async () => {
           const token = await getToken();
@@ -152,6 +152,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           return token;
         },
         userId,
+        shoppingToken: agentId === "grocery" || agentId === "wellness" ? shoppingToken : undefined,
         run: () => {
           if (!mounted.current) return Promise.resolve();
 
@@ -181,7 +182,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
 
     submitting.current = false;
     setIsSubmitting(false);
-  }, [input, isLoading, agent, getToken, userId, agentId, setDrafts]);
+  }, [input, isLoading, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
 
   const summary = config.renderSummary(state);
   const sendDisabled = !input.trim() || !agent || isSubmitting || isLoading;

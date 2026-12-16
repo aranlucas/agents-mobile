@@ -5,26 +5,28 @@ type CopilotKitHeaderTransport = {
   setHeaders(headers: Record<string, string | null | undefined>): void;
 };
 
-type RunWithCurrentClerkTokenOptions<TResult> = {
+type RunWithCurrentTokenOptions<TResult> = {
   copilotkit: CopilotKitHeaderTransport;
   getToken: () => Promise<string | null>;
+  shoppingToken?: string;
   userId: string | null | undefined;
   run: () => Promise<TResult>;
 };
 
-/** Refresh Clerk auth immediately before a CopilotKit run reaches the transport. */
-export async function runWithCurrentClerkToken<TResult>({
+/** Refresh shared authentication immediately before a CopilotKit run reaches the transport. */
+export async function runWithCurrentToken<TResult>({
   copilotkit,
   getToken,
   userId,
+  shoppingToken,
   run,
-}: RunWithCurrentClerkTokenOptions<TResult>): Promise<TResult> {
-  const token = await getToken();
+}: RunWithCurrentTokenOptions<TResult>): Promise<TResult> {
+  const token = userId ? await getToken() : null;
 
   copilotkit.setHeaders({
     ...copilotkit.headers,
+    "X-Kroger-Access-Token": token ? shoppingToken : undefined,
     Authorization: token ? `Bearer ${token}` : undefined,
-    "x-clerk-user-id": token ? userId : undefined,
   });
 
   if (!token) throw new SignedOutError("You’re signed out. Sign in to send your message.");

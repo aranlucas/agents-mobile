@@ -1,17 +1,17 @@
-import type { TokenCache } from "@clerk/expo";
+import type { TokenCache } from "@/shared-auth";
 import { AccountAgentProvider } from "@/components/app-providers";
 import { useState, type ReactNode } from "react";
 import { act, create } from "react-test-renderer";
 import { expect, it, vi } from "vitest";
 import { createRootLayout, createTokenCache, type LayoutBindings } from "@/runtime/root-layout";
 
-it("preserves native secure token storage and leaves web cache to Clerk", async () => {
+it("preserves native secure token storage and uses memory on web", async () => {
   const storage = {
     getItemAsync: vi.fn(async (key: string) => `stored-${key}`),
     setItemAsync: vi.fn(async (_key: string, _value: string) => undefined),
   };
 
-  const auth: { publishableKey: string; tokenCache?: TokenCache }[] = [];
+  const auth: { clientId: string; tokenCache?: TokenCache }[] = [];
   const order: string[] = [];
 
   function AuthProvider({
@@ -19,7 +19,7 @@ it("preserves native secure token storage and leaves web cache to Clerk", async 
     ...props
   }: {
     children: ReactNode;
-    publishableKey: string;
+    clientId: string;
     tokenCache?: TokenCache;
   }) {
     auth.push(props);
@@ -55,7 +55,7 @@ it("preserves native secure token storage and leaves web cache to Clerk", async 
       AuthProvider,
       AgentProvider,
       RuntimeProvider,
-      publishableKey: "fixture-key",
+      clientId: "fixture-key",
       runtimeUrl: "https://runtime.example.test",
     },
     navigation: {
@@ -89,7 +89,7 @@ it("preserves native secure token storage and leaves web cache to Clerk", async 
     "runtime",
     "tabs",
   ]);
-  expect(auth.at(-2)?.publishableKey).toBe("fixture-key");
+  expect(auth.at(-2)?.clientId).toBe("fixture-key");
 
   const visibleRoutes = tree!.root
     .findByType(Native)
