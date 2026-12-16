@@ -171,9 +171,11 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
       });
     } catch (error) {
       setSendError(
-        error instanceof SignedOutError ? error.message : added
-          ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
-          : "Your message was not sent. Check your connection and sign-in, then try again.",
+        error instanceof SignedOutError
+          ? error.message
+          : added
+            ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
+            : "Your message was not sent. Check your connection and sign-in, then try again.",
       );
     }
 
