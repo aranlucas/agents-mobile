@@ -69,7 +69,7 @@ pnpm exec e2e run --target android --reporter list,junit --trace=on --video=reta
 
 ## Shared sign-in
 
-Native builds require an operator-created public client at https://auth.aranlucas.workers.dev/account/operator. Register `agents://sso-callback` for development, preview and production (one client per environment). A custom Expo scheme changes this callback. Use authorization code with S256 PKCE and refresh grants. No secret or logout redirect is used. Sign-out clears this app’s session. The browser may still have an Auth session.
+Native builds require an operator-created public client at https://auth.aranlucas.workers.dev/account/operator. Register `agents://auth/sso-callback` for development, preview and production (one client per environment). A custom Expo scheme changes this callback. Wait for the sidequest-labs/auth operator form update supporting public native clients. Set `token_endpoint_auth_method` to `none` and enable `authorization_code` with S256 PKCE and `refresh_token`. No secret or logout redirect is used. Sign-out clears this app’s session. The browser may still have an Auth session.
 
 Set EXPO_PUBLIC_AUTH_CLIENT_ID in each EAS environment or .env.local. Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL to https://agents-gateway-development.up.railway.app for development and preview or https://agents-gateway.up.railway.app for production. This URL is also the token audience. The gateway must already support GET /session. It verifies the access token and returns the stable subject. Native SecureStore holds only the refresh token. Scopes are agents:access and offline_access. Connecting Kroger separately requests mcp:tools for https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp. Reconnect when the short-lived shopping grant expires.
 

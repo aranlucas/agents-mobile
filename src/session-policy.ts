@@ -4,7 +4,7 @@ const schemeSchema = z.string().regex(/^[a-z][a-z0-9+.-]*$/u);
 const identity = z.object({ sub: z.string().trim().min(1) });
 
 export function callback(scheme: string | string[] | undefined) {
-  return schemeSchema.parse(scheme) + "://sso-callback";
+  return schemeSchema.parse(scheme) + "://auth/sso-callback";
 }
 
 export function verifiedSubject(

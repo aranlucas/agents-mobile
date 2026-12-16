@@ -11,6 +11,8 @@ export type TokenCache = {
   saveToken(key: string, value: string): Promise<void>;
 };
 
+class InvalidGrant extends Error {}
+
 type Grant = { access_token: string; expires_in: number; refresh_token?: string };
 
 export type Session = { userId: string; token: string; expires: number };
@@ -49,6 +51,9 @@ export function createSession(
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: clientId, resource: target, ...params }).toString(),
     });
+
+    if (error?.status === 400 && "error" in error && error.error === "invalid_grant")
+      throw new InvalidGrant();
 
     if (error || !data?.access_token || !(data.expires_in > 0))
       throw new Error("Please sign in again.");
@@ -97,14 +102,26 @@ export function createSession(
     return verifiedSubject(response.ok, await response.json(), expected);
   }
 
-  async function save(grant: Grant, version: number, expected?: string) {
+  async function save(grant: Grant, version: number, rotating: boolean, expected?: string) {
+    if (version !== generation) return null;
+
+    // Rotation invalidates the old credential even when the gateway is offline.
+    if (rotating && grant.refresh_token) {
+      refreshToken = grant.refresh_token;
+      await tokenCache?.saveToken(key, refreshToken);
+    }
+
     const userId = await verify(grant.access_token, expected);
 
     if (version !== generation) return null;
-    refreshToken = grant.refresh_token ?? refreshToken;
-    await tokenCache?.saveToken(key, refreshToken);
 
-    if (version !== generation) return null;
+    if (!rotating) {
+      refreshToken = grant.refresh_token ?? "";
+      await tokenCache?.saveToken(key, refreshToken);
+
+      if (version !== generation) return null;
+    }
+
     current = { userId, token: grant.access_token, expires: Date.now() + grant.expires_in * 1000 };
     update(current);
 
@@ -130,10 +147,14 @@ export function createSession(
       return await save(
         await exchange(resource, { grant_type: "refresh_token", refresh_token: refreshToken }),
         version,
+        true,
         current?.userId,
       );
-    } catch {
-      if (version === generation) await signOut();
+    } catch (error) {
+      if (version !== generation) return null;
+
+      if (!(error instanceof InvalidGrant)) throw error;
+      await signOut();
 
       return null;
     }
@@ -152,7 +173,7 @@ export function createSession(
 
   async function signIn() {
     const version = ++generation;
-    await save(await authorize(resource, ["agents:access", "offline_access"]), version);
+    await save(await authorize(resource, ["agents:access", "offline_access"]), version, false);
   }
 
   async function connect() {

@@ -7,7 +7,7 @@ const start: Parameters<typeof createSession>[3] = (config) => {
   expect(config).toMatchObject({
     usePKCE: true,
     codeChallengeMethod: "S256",
-    redirectUri: "fixture://sso-callback",
+    redirectUri: "fixture://auth/sso-callback",
   });
 
   return {
@@ -24,7 +24,7 @@ const start: Parameters<typeof createSession>[3] = (config) => {
         errorCode: null,
         authentication: null,
         params: { code: "test-code", state: fixture.state, iss: fixture.issuer },
-        url: "fixture://sso-callback?code=test-code",
+        url: "fixture://auth/sso-callback?code=test-code",
       };
     },
   };
@@ -78,7 +78,7 @@ it("exchanges the PKCE code through Better Auth and verifies the bearer before s
     resource: options.runtimeUrl,
     code: "test-code",
     code_verifier: "test-verifier",
-    redirect_uri: "fixture://sso-callback",
+    redirect_uri: "fixture://auth/sso-callback",
   });
   expect(transport.mock.calls[1]?.[0]).toBe("https://gateway.test/session");
   expect(transport.mock.calls[1]?.[1].headers.get("Authorization")).toBe("Bearer access");
@@ -128,4 +128,59 @@ it("never accepts shopping consent from a different account", async () => {
   await client.signIn();
   await expect(client.connect()).rejects.toThrow();
   expect(transport.mock.calls[3]?.[1].headers.get("X-Kroger-Access-Token")).toBe("shopping");
+});
+
+it("retains credentials offline and persists rotation before gateway retry", async () => {
+  const grant = () =>
+    Response.json({ access_token: "fresh", refresh_token: "rotated", expires_in: 900 });
+
+  const transport = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(grant())
+    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+    .mockResolvedValueOnce(grant())
+    .mockResolvedValueOnce(Response.json({ sub: "owner" }));
+
+  const saveToken = vi.fn();
+  const update = vi.fn();
+
+  const client = createSession(
+    { ...options, tokenCache: { saveToken, getToken: async () => "stored" } },
+    update,
+    "fixture",
+    start,
+    transport,
+  );
+
+  await expect(client.getToken()).rejects.toThrow();
+  expect(saveToken).not.toHaveBeenCalled();
+  await expect(client.getToken()).rejects.toThrow();
+  expect(update).not.toHaveBeenCalled();
+  expect(saveToken).toHaveBeenCalledWith(expect.any(String), "rotated");
+  expect(await client.getToken()).toBe("fresh");
+  expect(new URLSearchParams(transport.mock.calls[3]?.[1].body).get("refresh_token")).toBe(
+    "rotated",
+  );
+});
+
+it("clears stored credentials on invalid_grant", async () => {
+  const transport = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }));
+
+  const saveToken = vi.fn();
+  const update = vi.fn();
+
+  const client = createSession(
+    { ...options, tokenCache: { saveToken, getToken: async () => "expired" } },
+    update,
+    "fixture",
+    start,
+    transport,
+  );
+
+  expect(await client.getToken()).toBeNull();
+  expect(saveToken).toHaveBeenCalledWith(expect.any(String), "");
+  expect(update).toHaveBeenCalledWith(null);
 });

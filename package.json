@@ -65,6 +65,7 @@
     "@aranlucas/oxforge": "^0.3.1",
     "@aranlucas/oxlint-plugin-anti-slop": "0.1.1",
     "@babel/core": "^7.29.16",
+    "@better-auth/core": "1.7.30",
     "@e2e-dev/mobile": "0.12.9",
     "@react-native/metro-config": "0.88.1",
     "@types/react": "~19.3.0",
