@@ -14,7 +14,7 @@ const runAgent = vi.fn(async () => undefined);
 
 const setHeaders = vi.fn();
 
-const getToken = vi.fn(async () => "session-jwt");
+const getToken = vi.fn(async (): Promise<string | null> => "session-jwt");
 
 function TestClient({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
@@ -225,6 +225,26 @@ describe("mobile real feature surface", () => {
     expect(setHeaders).not.toHaveBeenCalled();
     expect(addMessage).not.toHaveBeenCalled();
     expect(runAgent).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unsent draft and displays recovery when Clerk returns no token", async () => {
+    getToken.mockResolvedValueOnce(null);
+    const { default: Screen } = await import("@/app/travel");
+    const tree = await render(<Screen />);
+    const input = tree.root.findByType("TextInput");
+    await act(async () => {
+      input.props.onChangeText("Keep this draft");
+    });
+    await act(async () => {
+      await input.props.onSubmitEditing();
+    });
+    expect(input.props.value).toBe("Keep this draft");
+    expect(addMessage).not.toHaveBeenCalled();
+    expect(runAgent).not.toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).toContain("Sign in to send your message");
+    await act(async () => {
+      tree.unmount();
+    });
   });
 
   it("keeps an unsent draft and displays recovery when token refresh rejects", async () => {

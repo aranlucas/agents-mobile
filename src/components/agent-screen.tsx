@@ -19,7 +19,7 @@ import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
 import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
 import type { FitnessState, GroceryState, TripState, WellnessState } from "@/types";
 import type { AgentId } from "@/types";
-import { runWithCurrentClerkToken } from "@/utils/copilotkit-auth";
+import { runWithCurrentClerkToken, SignedOutError } from "@/utils/copilotkit-auth";
 
 type AgentState = TripState | GroceryState | FitnessState | WellnessState;
 
@@ -169,11 +169,13 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           return agent.run();
         },
       });
-    } catch {
+    } catch (error) {
       setSendError(
-        added
-          ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
-          : "Your message was not sent. Check your connection and sign-in, then try again.",
+        error instanceof SignedOutError
+          ? error.message
+          : added
+            ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
+            : "Your message was not sent. Check your connection and sign-in, then try again.",
       );
     }
 

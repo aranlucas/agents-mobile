@@ -44,25 +44,27 @@ describe("runWithCurrentClerkToken", () => {
     const setHeaders = vi.fn();
     const run = vi.fn(async () => undefined);
 
-    await runWithCurrentClerkToken({
-      copilotkit: {
-        headers: {
-          Authorization: "Bearer expired",
-          "x-clerk-user-id": "user_old",
-          "x-client-version": "1",
+    await expect(
+      runWithCurrentClerkToken({
+        copilotkit: {
+          headers: {
+            Authorization: "Bearer expired",
+            "x-clerk-user-id": "user_old",
+            "x-client-version": "1",
+          },
+          setHeaders,
         },
-        setHeaders,
-      },
-      getToken: async () => null,
-      userId: null,
-      run,
-    });
+        getToken: async () => null,
+        userId: null,
+        run,
+      }),
+    ).rejects.toThrow(/signed out/);
 
     expect(setHeaders).toHaveBeenCalledWith({
       Authorization: undefined,
       "x-clerk-user-id": undefined,
       "x-client-version": "1",
     });
-    expect(run).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
   });
 });
