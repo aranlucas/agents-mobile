@@ -44,7 +44,6 @@
       "expo-status-bar"
     ],
     "extra": {
-      "clerkPublishableKey": "pk_test_bG9naWNhbC12aXBlci0zMy5jbGVyay5hY2NvdW50cy5kZXYk",
       "copilotKitRuntimeUrl": "https://agents-gateway.up.railway.app",
       "router": {},
       "eas": {

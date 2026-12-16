@@ -13,6 +13,7 @@ module.exports = ({ config }) => {
   const baseConfig = {
     ...appJson.expo,
     ...config,
+    scheme: config.scheme ?? appJson.expo.scheme,
   };
 
   const baseExtra = {
@@ -22,6 +23,7 @@ module.exports = ({ config }) => {
 
   return {
     ...baseConfig,
+    scheme: process.env.AUDIT_E2E === "1" ? "agents-audit" : baseConfig.scheme,
     name: process.env.AUDIT_E2E === "1" ? "Agents Audit" : baseConfig.name,
     android: {
       ...baseConfig.android,
@@ -34,10 +36,7 @@ module.exports = ({ config }) => {
     },
     extra: {
       ...baseExtra,
-      clerkPublishableKey: envOrFallback(
-        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
-        baseExtra.clerkPublishableKey,
-      ),
+      authClientId: envOrFallback("EXPO_PUBLIC_AUTH_CLIENT_ID", baseExtra.authClientId),
       copilotKitRuntimeUrl: envOrFallback(
         "EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL",
         baseExtra.copilotKitRuntimeUrl,

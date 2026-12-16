@@ -80,7 +80,7 @@ export const productionBindings: LayoutBindings = {
     AuthProvider: Host,
     AgentProvider: Host,
     RuntimeProvider,
-    publishableKey: "",
+    clientId: "",
     runtimeUrl: "",
   },
   navigation: {

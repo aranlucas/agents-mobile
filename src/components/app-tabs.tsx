@@ -42,6 +42,7 @@ export function AppTabs() {
       {tabOptions.map(({ id, title, tabBarIcon }) => (
         <Tabs.Screen key={id} name={id} options={{ title, tabBarIcon }} />
       ))}
+      <Tabs.Screen name="auth/sso-callback" options={{ href: null }} />
       <Tabs.Screen name="index" options={{ href: null }} />
     </Tabs>
   );

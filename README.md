@@ -12,7 +12,7 @@ Use the Node.js version in [`.node-version`](.node-version) and pnpm version in 
 pnpm install
 ```
 
-[`app.json`](app.json) already points at the hosted gateway and its Clerk instance. To use a different gateway or Clerk instance, copy [`.env.example`](.env.example) to `.env.local` and uncomment the overrides; the gateway must accept tokens from that Clerk instance. Leave the Sentry DSN empty to disable client error reporting.
+Copy .env.example to .env.local and set the shared auth client ID.
 
 Launch a native development build, or run the web client:
 
@@ -36,7 +36,7 @@ pnpm check && pnpm test
 
 EAS build profiles are in [`eas.json`](eas.json). Husky's `pre-commit` hook runs lint-staged; its `pre-push` hook runs `expo install --fix` and stops the push if that changes `package.json` or `pnpm-lock.yaml`, or if either already has uncommitted edits.
 
-CI runs `pnpm check` and `pnpm test`, builds a release Android APK, and runs one scripted conversation on an Android emulator. That emulator build swaps Clerk and the gateway for in-app fakes (`AUDIT_E2E=1`, see [`e2e/`](e2e)), so it does not test real sign-in or gateway calls.
+CI runs `pnpm check` and `pnpm test`, builds a release Android APK, and runs one scripted conversation on an Android emulator. That emulator build swaps shared auth and the gateway for in-app fakes (`AUDIT_E2E=1`, see [`e2e/`](e2e)), so it does not test real sign-in or gateway calls.
 
 Use a clean checkout for the local CI jobs. Install JDK 17 and Android NDK `27.1.12297006`. For the native journey, boot one API 36 Google APIs Pixel 7 emulator with animations disabled. Use `x86_64` on Linux x64 or `arm64-v8a` on Apple silicon.
 
@@ -66,3 +66,11 @@ pnpm exec expo prebuild --clean --platform android --no-install
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 pnpm exec e2e run --target android --reporter list,junit --trace=on --video=retain-on-failure
 ```
+
+## Shared sign-in
+
+Native builds require an operator-created public client at https://auth.aranlucas.workers.dev/account/operator. Register `agents://auth/sso-callback` for development, preview and production (one client per environment). A custom Expo scheme changes this callback. Wait for the sidequest-labs/auth operator form update supporting public native clients. Set `token_endpoint_auth_method` to `none` and enable `authorization_code` with S256 PKCE and `refresh_token`. No secret or logout redirect is used. Sign-out clears this app’s session. The browser may still have an Auth session.
+
+Set EXPO_PUBLIC_AUTH_CLIENT_ID in each EAS environment or .env.local. Set EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL to https://agents-gateway-development.up.railway.app for development and preview or https://agents-gateway.up.railway.app for production. This URL is also the token audience. The gateway must already support GET /session. It verifies the access token and returns the stable subject. Native SecureStore holds only the refresh token. Scopes are agents:access and offline_access. Connecting Kroger separately requests mcp:tools for https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp. Reconnect when the short-lived shopping grant expires.
+
+Public sign-up is closed. For every member, an operator with D1_ACCOUNT_ID, D1_DATABASE_ID and D1_API_TOKEN set for Auth runs `pnpm run create-user member@example.test "Member"` in the auth repo and delivers the generated password securely. Existing members must have their prior IDs mapped on the gateway before cutover. No local database migration is needed. Use a native development build, not Expo Go.
