@@ -1,3 +1,5 @@
+export class SignedOutError extends Error {}
+
 type CopilotKitHeaderTransport = {
   readonly headers: Record<string, string>;
   setHeaders(headers: Record<string, string | null | undefined>): void;
@@ -24,6 +26,8 @@ export async function runWithCurrentClerkToken<TResult>({
     Authorization: token ? `Bearer ${token}` : undefined,
     "x-clerk-user-id": token ? userId : undefined,
   });
+
+  if (!token) throw new SignedOutError("You’re signed out. Sign in to send your message.");
 
   return run();
 }
