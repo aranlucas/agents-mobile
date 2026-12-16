@@ -2,6 +2,7 @@
 minimumReleaseAge: 0
 
 overrides:
+  "ws@>=8.0.0 <8.23.2": "^8.23.2"
   "react-native-markdown-display>markdown-it": "^14.3.3"
   "xcode@3>uuid": "11.1.1"
 
