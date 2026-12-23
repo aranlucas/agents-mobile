@@ -32,7 +32,8 @@ export function AppProviders({
 
   return (
     <AuthProvider runtimeUrl={runtimeUrl} clientId={clientId} tokenCache={tokenCache}>
-      <AgentProvider defaultThrottleMs={0} runtimeUrl={runtimeUrl} useSingleEndpoint={false}>
+      {/* Coalesce message and state updates during bursts. Run lifecycle events stay immediate. */}
+      <AgentProvider defaultThrottleMs={50} runtimeUrl={runtimeUrl} useSingleEndpoint={false}>
         <RuntimeProvider>{children}</RuntimeProvider>
       </AgentProvider>
     </AuthProvider>

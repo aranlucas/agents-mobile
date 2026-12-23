@@ -1,4 +1,5 @@
 import {
+  CopilotKitCoreRuntimeConnectionStatus as ConnectionStatus,
   useAgent,
   useCopilotKit,
   useFrontendTool,
@@ -16,14 +17,28 @@ export function SdkConversationProvider({
   agentId: AgentId;
   children: ReactNode;
 }) {
-  const { agent } = useAgent({ agentId });
+  const selection = useAgent({ agentId });
   const { copilotkit } = useCopilotKit();
-
   const renderToolCall = useRenderToolCall();
+
+  const conversation = adaptConversation(selection, copilotkit);
+
+  const failed = !conversation && copilotkit.runtimeConnectionStatus === ConnectionStatus.Error;
+
+  function reconnect() {
+    const url = copilotkit.runtimeUrl;
+
+    if (!url || copilotkit.runtimeConnectionStatus !== ConnectionStatus.Error) return;
+
+    // connect() only starts the initial connection. Reset the failed endpoint without
+    // remounting the account, which would discard drafts in every tab.
+    copilotkit.setRuntimeUrl(undefined);
+    copilotkit.setRuntimeUrl(url);
+  }
 
   return (
     <ConversationProvider
-      value={{ conversation: adaptConversation(agent, copilotkit), renderToolCall }}
+      value={{ conversation, renderToolCall, retryConnection: failed ? reconnect : undefined }}
     >
       {children}
     </ConversationProvider>

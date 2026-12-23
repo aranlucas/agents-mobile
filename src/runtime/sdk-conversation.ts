@@ -1,16 +1,15 @@
 import type { useAgent, useCopilotKit } from "@copilotkit/react-native/headless";
 import type { Conversation } from "./app-runtime";
 
-type SdkAgent = NonNullable<ReturnType<typeof useAgent>["agent"]>;
-
 type SdkClient = ReturnType<typeof useCopilotKit>["copilotkit"];
 
-/** Keep SDK identity intact when dispatching through its authenticated client. */
+/** Adapt each hook result. The SDK mutates the same agent across streamed updates. */
 export function adaptConversation(
-  agent: SdkAgent | undefined,
+  { agent, isReady }: ReturnType<typeof useAgent>,
   client: SdkClient,
 ): Conversation | undefined {
-  if (!agent) return undefined;
+  // A provisional agent repeats /info on send and loses its messages when discovery finishes.
+  if (!isReady || !agent) return undefined;
 
   return {
     messages: agent.messages,

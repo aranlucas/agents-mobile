@@ -71,6 +71,7 @@ export function useAppRuntime(): AppRuntime {
 
 export type ConversationValue = {
   conversation: Conversation | undefined;
+  retryConnection?: () => void;
   renderToolCall: (input: { toolCall: ToolCall }) => ReactNode;
 };
 
