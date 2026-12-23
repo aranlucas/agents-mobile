@@ -1,87 +1,25 @@
-import { useState } from "react";
-import { Button, View, Text, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { AuthProvider, useAuth } from "@/shared-auth";
-import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import Constants from "expo-constants";
 import { StatusBar } from "expo-status-bar";
 import { Redirect, Tabs } from "expo-router";
-import type { ComponentProps, ReactNode } from "react";
 import { getCopilotKitRuntimeUrl } from "@/utils/agent-config";
 import { Sentry } from "@/utils/sentry";
-import { AccountAgentProvider } from "@/components/app-providers";
 import { agentIcons } from "./agent-icons";
-import { AppRuntimeProvider } from "./app-runtime";
-import { SdkConversationProvider, SdkProductTool } from "./sdk-runtime";
 import type { LayoutBindings } from "./root-layout";
-
-function RuntimeProvider({ children }: { children: ReactNode }) {
-  const { userId, getToken, shoppingToken } = useAuth();
-
-  return (
-    <AppRuntimeProvider
-      value={{
-        session: { userId, getToken, shoppingToken },
-        ConversationProvider: SdkConversationProvider,
-        ProductTool: SdkProductTool,
-      }}
-    >
-      {children}
-    </AppRuntimeProvider>
-  );
-}
-
-function SessionAgentProvider({
-  children,
-  ...props
-}: ComponentProps<LayoutBindings["providers"]["AgentProvider"]>) {
-  const { userId, isLoaded, signIn, signOut, shoppingToken, connectShopping } = useAuth();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  function perform(action: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    void action()
-      .catch(() => setError("Authorization failed. Please try again."))
-      .finally(() => setBusy(false));
-  }
-
-  if (!isLoaded) return <ActivityIndicator />;
-
-  if (!userId)
-    return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-        <Text>Agents</Text>
-        <Text>Use your shared account to continue.</Text>
-        <Button title="Sign in" disabled={busy} onPress={() => perform(signIn)} />
-        <Text>{error}</Text>
-      </View>
-    );
-
-  return (
-    <>
-      <SafeAreaView edges={["top"]}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Button
-            title={shoppingToken ? "Kroger authorized" : "Connect Kroger"}
-            disabled={busy}
-            onPress={() => perform(connectShopping)}
-          />
-          <Button title="Sign out" disabled={busy} onPress={() => perform(signOut)} />
-        </View>
-        {error ? <Text>{error}</Text> : null}
-      </SafeAreaView>
-      <AccountAgentProvider userId={userId} Provider={CopilotKitProvider} {...props}>
-        {children}
-      </AccountAgentProvider>
-    </>
-  );
-}
+import { AuthRequest, CodeChallengeMethod } from "expo-auth-session";
+import { AuthProvider } from "@/shared-auth";
+import { RuntimeProvider, SessionAgentProvider } from "./session-providers";
 
 export const productionBindings: LayoutBindings = {
   providers: {
-    AuthProvider,
+    AuthProvider: (props) => (
+      <AuthProvider
+        {...props}
+        scheme={Constants.expoConfig?.scheme}
+        start={(config) =>
+          new AuthRequest({ ...config, codeChallengeMethod: CodeChallengeMethod.S256 })
+        }
+      />
+    ),
     AgentProvider: SessionAgentProvider,
     RuntimeProvider,
     clientId:

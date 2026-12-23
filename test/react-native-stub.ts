@@ -87,3 +87,5 @@ export function useColorScheme() {
 export type ViewStyle = NativeViewStyle;
 
 export type ColorValue = string;
+
+export const Button = "Button";

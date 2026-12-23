@@ -1,6 +1,4 @@
 import { Button, Text, View } from "react-native";
-import { AuthRequest, CodeChallengeMethod } from "expo-auth-session";
-import Constants from "expo-constants";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createSession, type Options, type Session } from "./session-client";
 
@@ -23,7 +21,16 @@ export function useAuth() {
   return state;
 }
 
-export function AuthProvider({ children, ...options }: Options & { children: ReactNode }) {
+export function AuthProvider({
+  children,
+  scheme,
+  start,
+  ...options
+}: Options & {
+  children: ReactNode;
+  scheme: Parameters<typeof createSession>[2];
+  start: Parameters<typeof createSession>[3];
+}) {
   const [session, setSession] = useState<Session | null>(null);
   const [store, setStore] = useState<{ token: string; expires: number }>();
   const [loaded, setLoaded] = useState(false);
@@ -37,8 +44,8 @@ export function AuthProvider({ children, ...options }: Options & { children: Rea
         if (!next) setStore(undefined);
         setSession(next);
       },
-      Constants.expoConfig?.scheme,
-      (config) => new AuthRequest({ ...config, codeChallengeMethod: CodeChallengeMethod.S256 }),
+      scheme,
+      start,
       fetch,
     ),
   );
