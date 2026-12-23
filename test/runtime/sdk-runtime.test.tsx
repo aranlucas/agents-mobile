@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { CopilotKitProvider, useCopilotKit } from "@copilotkit/react-native/headless";
 import type { ReactNode } from "react";
+import { Pressable, Text, TextInput } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
 import GroceryScreen from "@/app/grocery";
@@ -22,11 +23,16 @@ function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it("uses the installed SDK for discovery, live conversation updates, authenticated dispatch, and product rendering", async () => {
+function runtimeInfo() {
+  return Response.json({ agents: { grocery: { description: "Grocery" } } });
+}
+
+async function renderGrocery(discover = async () => runtimeInfo()) {
   // React Native exposes window; the SDK deliberately skips runtime discovery in SSR.
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -35,7 +41,7 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
     if (new Request(input).url !== "https://runtime.example.test/info")
       throw new Error(`Unexpected SDK request: ${new Request(input).url}`);
 
-    return Response.json({ agents: { grocery: { description: "Grocery" } } });
+    return discover();
   });
 
   let client: ReturnType<typeof useCopilotKit>["copilotkit"] | undefined;
@@ -67,7 +73,7 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
           AuthProvider,
           AgentProvider: CopilotKitProvider,
           RuntimeProvider,
-          publishableKey: "fixture-key",
+          clientId: "fixture-key",
           runtimeUrl: "https://runtime.example.test",
         }}
       >
@@ -76,12 +82,105 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
       </AppProviders>,
     );
   });
-  await act(async () => {
-    await vi.waitFor(() => expect(client?.getAgent("grocery")).toBeDefined());
-  });
-  expect(requests).toHaveBeenCalled();
 
   if (!client || !tree) throw new Error("SDK provider did not mount");
+
+  return { client, tree, requests };
+}
+
+it("keeps drafts through discovery and reconnects without sending or replaying a message", async () => {
+  const first = Promise.withResolvers<Response>();
+  const retry = Promise.withResolvers<Response>();
+  const discover = vi.fn(async () => retry.promise).mockReturnValueOnce(first.promise);
+  const { client, tree, requests } = await renderGrocery(discover);
+  const dispatch = vi.spyOn(client, "runAgent");
+  const input = tree.root.findByType(TextInput);
+  const button = tree.root.findByType(Pressable);
+
+  await act(async () => {
+    input.props.onChangeText("  Find milk  ");
+  });
+  expect(button.props.disabled).toBe(true);
+  await act(async () => {
+    await input.props.onSubmitEditing();
+  });
+  expect(requests).toHaveBeenCalledOnce();
+  expect(input.props.value).toBe("  Find milk  ");
+  expect(dispatch).not.toHaveBeenCalled();
+
+  await act(async () => {
+    first.reject(new Error("Offline"));
+  });
+  expect(button.props.disabled).toBe(false);
+  expect(button.findByType(Text).props.children).toBe("Retry");
+  const reconnect = button.props.onPress;
+  await act(async () => {
+    reconnect();
+    reconnect();
+  });
+  expect(button.props.disabled).toBe(true);
+  expect(requests).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    retry.resolve(runtimeInfo());
+  });
+  expect(input.props.value).toBe("  Find milk  ");
+  expect(button.props.disabled).toBe(false);
+  expect(dispatch).not.toHaveBeenCalled();
+
+  requests.mockResolvedValueOnce(
+    new Response(
+      'data: {"type":"RUN_STARTED","threadId":"t","runId":"r"}\n\n' +
+        'data: {"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n',
+      { headers: { "Content-Type": "text/event-stream" } },
+    ),
+  );
+  await act(async () => {
+    await button.props.onPress();
+  });
+  const agent = client.getAgent("grocery");
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
+  expect(agent?.messages).toMatchObject([{ role: "user", content: "Find milk" }]);
+  expect(input.props.value).toBe("");
+  expect(tree.root.findAllByProps({ accessibilityRole: "alert" })).toHaveLength(0);
+  expect(requests.mock.calls.map(([url]) => new URL(new Request(url).url).pathname)).toEqual([
+    "/info",
+    "/info",
+    "/agent/grocery/run",
+  ]);
+  await act(async () => tree.unmount());
+});
+
+it("shows the first update immediately and coalesces bursts without dropping the last update", async () => {
+  const { client, tree } = await renderGrocery();
+  const agent = client.getAgent("grocery");
+
+  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
+
+  const show = (content: string) =>
+    agent.setMessages([{ role: "assistant", id: "reply", content }]);
+
+  const labels = () => tree.root.findAllByType(Text).map((node) => node.props.children);
+  vi.useFakeTimers();
+  await act(async () => show("Whole"));
+  expect(labels()).toContain("Whole");
+  await act(async () => show("Whole m"));
+  expect(labels()).toContain("Whole");
+  await act(async () => {
+    show("Whole milk");
+    agent.setState({ meal_plan: "Lunch" });
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(labels()).toContain("Whole milk");
+  expect(labels()).toContain("Lunch");
+  await act(async () => tree.unmount());
+});
+
+it("uses the installed SDK for discovery, live conversation updates, authenticated dispatch, and product rendering", async () => {
+  const { client, tree, requests } = await renderGrocery();
+  await act(async () => {
+    await vi.waitFor(() => expect(client.getAgent("grocery")).toBeDefined());
+  });
+  expect(requests).toHaveBeenCalled();
   expect(client.getTool({ toolName: "show_product_results", agentId: "grocery" })).toMatchObject({
     agentId: "grocery",
     handler: expect.any(Function),
@@ -102,7 +201,7 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
     agent.setMessages([reply]);
   });
 
-  const labels = () => tree.root.findAllByType("Text").map((node) => node.props.children);
+  const labels = () => tree.root.findAllByType(Text).map((node) => node.props.children);
 
   expect(labels()).toContain("Dinner");
   expect(labels()).toContain("ready");
@@ -113,9 +212,11 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
 
   const dispatch = vi.spyOn(client, "runAgent").mockImplementation(async () => {
     dispatchedHeaders = { ...client.headers };
+
+    return { result: undefined, newMessages: [] };
   });
 
-  const input = tree.root.findByType("TextInput");
+  const input = tree.root.findByType(TextInput);
   await act(async () => {
     input.props.onChangeText("  Find milk  ");
   });
@@ -130,7 +231,5 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
   expect(input.props.value).toBe("");
   expect(labels()).toContain("Find milk");
-  await act(async () => {
-    tree?.unmount();
-  });
+  await act(async () => tree.unmount());
 });

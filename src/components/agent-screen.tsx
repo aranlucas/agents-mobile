@@ -122,7 +122,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
   const scrollRef = useRef<FlatList<DisplayItem>>(null);
 
   const { session } = useAppRuntime();
-  const { conversation: agent, renderToolCall } = useConversation();
+  const { conversation: agent, renderToolCall, retryConnection } = useConversation();
   const { getToken, userId, shoppingToken } = session;
 
   const messages = (agent?.messages ?? []).flatMap(toDisplayItems);
@@ -185,7 +185,10 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
   }, [input, isLoading, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
 
   const summary = config.renderSummary(state);
-  const sendDisabled = !input.trim() || !agent || isSubmitting || isLoading;
+  const buttonDisabled = agent ? !input.trim() || isSubmitting || isLoading : !retryConnection;
+  const connectionLabel = retryConnection ? "Retry" : "Connecting…";
+  const sendLabel = isSubmitting ? "Sending…" : "Send";
+  const errorMessage = retryConnection ? "Couldn’t connect to the agent." : sendError;
 
   return (
     <ScreenSafeArea style={styles.container}>
@@ -243,9 +246,9 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           ListFooterComponent={isLoading ? <ActivityIndicator style={styles.loading} /> : undefined}
         />
 
-        {sendError && (
+        {errorMessage && (
           <Text selectable accessibilityRole="alert" style={styles.sendError}>
-            {sendError}
+            {errorMessage}
           </Text>
         )}
         <View style={styles.inputRow}>
@@ -263,15 +266,15 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
           <Pressable
             style={({ pressed }) => [
               styles.sendButton,
-              { backgroundColor: sendDisabled ? "#e5e7eb" : config.accentColor },
+              { backgroundColor: buttonDisabled ? "#e5e7eb" : config.accentColor },
               pressed && styles.sendPressed,
             ]}
-            onPress={onSend}
+            onPress={retryConnection ?? onSend}
             accessibilityRole="button"
-            disabled={sendDisabled}
+            disabled={buttonDisabled}
           >
-            <Text style={[styles.sendText, sendDisabled && styles.sendDisabledText]}>
-              {isSubmitting ? "Sending…" : "Send"}
+            <Text style={[styles.sendText, buttonDisabled && styles.sendDisabledText]}>
+              {agent ? sendLabel : connectionLabel}
             </Text>
           </Pressable>
         </View>
