@@ -1,8 +1,8 @@
 // CI-only adapter for existing application ports; production never imports it.
 import { useRef, useState, type ReactNode } from "react";
 import { Tabs, Redirect } from "expo-router";
-import { Plane, ShoppingCart, Dumbbell, HeartPulse } from "lucide-react-native";
 import { StatusBar } from "expo-status-bar";
+import { agentIcons } from "../src/runtime/agent-icons";
 import {
   AppRuntimeProvider,
   ConversationProvider,
@@ -86,7 +86,7 @@ export const productionBindings: LayoutBindings = {
   navigation: {
     Tabs,
     Redirect,
-    icons: { travel: Plane, grocery: ShoppingCart, fitness: Dumbbell, wellness: HeartPulse },
+    icons: agentIcons,
   },
   StatusBar,
   wrap: (component) => component,
