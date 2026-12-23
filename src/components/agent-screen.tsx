@@ -261,6 +261,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
             placeholderTextColor="#777"
             onSubmitEditing={onSend}
             returnKeyType="send"
+            submitBehavior="submit"
             multiline
           />
           <Pressable
