@@ -22,7 +22,13 @@ test("recovers an unsent draft, renders the reply and keeps tab drafts separate"
   await expect(screen.getByText("Received: Plan Kyoto")).toBeVisible();
   await expect(screen.getByText("Kyoto", { exact: true })).toBeVisible();
   await expect(screen.getByText(/^Your message was not sent/)).toHaveCount(0);
+  await input.fill("Stream a reply");
+  await screen.getByRole("button", "Send").tap();
+  await expect(screen.getByText("Partial reply")).toBeVisible();
   await input.fill("Next travel draft");
+  await screen.getByRole("button", "Stop").tap();
+  await expect(screen.getByRole("button", "Send")).toBeEnabled();
+  await expect(screen.getByText("Partial reply")).toBeVisible();
   await screen.getByText("Grocery", { exact: true }).tap();
 
   const grocery =

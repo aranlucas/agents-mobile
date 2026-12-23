@@ -21,6 +21,7 @@ export function adaptConversation(
     run: async () => {
       await client.runAgent({ agent });
     },
+    stop: () => client.stopAgent({ agent }),
     get headers() {
       return client.headers;
     },

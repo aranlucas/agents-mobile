@@ -185,9 +185,9 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
   }, [input, isLoading, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
 
   const summary = config.renderSummary(state);
-  const buttonDisabled = agent ? !input.trim() || isSubmitting || isLoading : !retryConnection;
+  const buttonDisabled = agent ? !isLoading && (!input.trim() || isSubmitting) : !retryConnection;
   const connectionLabel = retryConnection ? "Retry" : "Connecting…";
-  const sendLabel = isSubmitting ? "Sending…" : "Send";
+  const sendLabel = isLoading ? "Stop" : isSubmitting ? "Sending…" : "Send";
   const errorMessage = retryConnection ? "Couldn’t connect to the agent." : sendError;
 
   return (
@@ -270,7 +270,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
               { backgroundColor: buttonDisabled ? "#e5e7eb" : config.accentColor },
               pressed && styles.sendPressed,
             ]}
-            onPress={retryConnection ?? onSend}
+            onPress={isLoading ? () => agent?.stop() : (retryConnection ?? onSend)}
             accessibilityRole="button"
             disabled={buttonDisabled}
           >

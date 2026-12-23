@@ -1,4 +1,4 @@
-// CI-only adapter for existing application ports; production never imports it.
+// Fixture adapter for existing application ports; production never imports it.
 import { useRef, useState, type ReactNode } from "react";
 import { Tabs, Redirect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -18,26 +18,47 @@ function Host({ children }: { children: ReactNode }) {
 function FixtureConversation({ children, agentId }: { children: ReactNode; agentId: AgentId }) {
   const [messages, setMessages] = useState<Conversation["messages"]>([]);
   const [state, setState] = useState({});
+  const [isRunning, setRunning] = useState(false);
+  const finish = useRef<() => void>(() => {});
   const lastMessage = useRef("");
 
   const conversation: Conversation = {
     messages,
     state,
-    isRunning: false,
+    isRunning,
     headers: {},
     setHeaders: () => {},
     addMessage(message) {
       lastMessage.current = message.content;
       setMessages((current) => [...current, message]);
     },
+    stop() {
+      finish.current();
+    },
     async run() {
+      const content = lastMessage.current;
+
+      if (content === "Stream a reply") {
+        setRunning(true);
+        setMessages((current) => [
+          ...current,
+          { id: `partial-${current.length}`, role: "assistant", content: "Partial reply" },
+        ]);
+        await new Promise<void>((resolve) => {
+          finish.current = resolve;
+        });
+        setRunning(false);
+
+        return;
+      }
+
       setState(agentId === "travel" ? { destination: "Kyoto", status: "drafting" } : {});
       setMessages((current) => [
         ...current,
         {
           id: `reply-${current.length}`,
           role: "assistant",
-          content: `Received: ${lastMessage.current}`,
+          content: `Received: ${content}`,
         },
       ]);
     },

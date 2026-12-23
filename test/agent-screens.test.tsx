@@ -10,6 +10,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const stop = vi.fn();
+
 const addMessage = vi.fn();
 
 const runAgent = vi.fn(async () => undefined);
@@ -31,6 +33,7 @@ const runtime: AppRuntime = {
     <ConversationProvider
       value={{
         conversation: {
+          stop,
           addMessage,
           isRunning: agentId === "fitness" && fitnessStreaming,
           messages: [],
@@ -77,6 +80,7 @@ describe("mobile real feature surface", () => {
   beforeEach(() => {
     fitnessStreaming = false;
     currentState = {};
+    stop.mockClear();
     addMessage.mockClear();
     getToken.mockReset().mockResolvedValue("session-jwt");
     runAgent.mockReset().mockResolvedValue(undefined);
@@ -106,8 +110,16 @@ describe("mobile real feature surface", () => {
     });
     await show(<Fitness />);
     expect(input().value).toBe("  Next set ");
-    expect(tree.root.findByType(Pressable).props.disabled).toBe(true);
+    const button = tree.root.findByType(Pressable);
+    expect(button.findByType(Text).props.children).toBe("Stop");
+    expect(button.props.disabled).toBe(false);
+    await act(async () => {
+      await input().onSubmitEditing();
+      button.props.onPress();
+    });
+    expect(stop).toHaveBeenCalledOnce();
     expect(addMessage).not.toHaveBeenCalled();
+    expect(input().value).toBe("  Next set ");
 
     fitnessStreaming = false;
     await show(<Fitness />);
