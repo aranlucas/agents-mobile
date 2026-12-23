@@ -2,6 +2,8 @@
 minimumReleaseAge: 0
 
 overrides:
+  # Oxforge 0.4.0 pins the previous patch. Share the plugin loaded by .oxlintrc.json.
+  "@aranlucas/oxforge@0.4.0>@aranlucas/oxlint-plugin-anti-slop@0.1.2": "0.1.3"
   # react-native-svg still requests css-select 5, which pins older css-what and domutils majors.
   "react-native-svg@15>css-select": "7.0.0"
   # Sentry's Expo-compatible bundler plugin still requests glob 13.
