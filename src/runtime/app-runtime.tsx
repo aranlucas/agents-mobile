@@ -15,6 +15,7 @@ export type Conversation = {
   isRunning: boolean;
   addMessage(message: { id: string; role: "user"; content: string }): void;
   run(): Promise<void>;
+  stop(): void;
   readonly headers: Record<string, string>;
   setHeaders(headers: Record<string, string | null | undefined>): void;
 };

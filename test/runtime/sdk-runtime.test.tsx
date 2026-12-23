@@ -233,3 +233,40 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
   expect(labels()).toContain("Find milk");
   await act(async () => tree.unmount());
 });
+
+it("stops the active SDK request and returns to Send without a failure alert", async () => {
+  const { tree, requests } = await renderGrocery();
+  const input = tree.root.findByType(TextInput);
+  const button = tree.root.findByType(Pressable);
+  const stream = Promise.withResolvers<Response>();
+  requests.mockReturnValueOnce(stream.promise).mockResolvedValueOnce(Response.json({}));
+  await act(async () => {
+    input.props.onChangeText("Find milk");
+  });
+  let run!: Promise<void>;
+  await act(async () => {
+    run = button.props.onPress();
+  });
+  expect(button.findByType(Text).props.children).toBe("Stop");
+  expect(button.props.disabled).toBe(false);
+
+  await act(async () => {
+    button.props.onPress();
+  });
+  const [url, init] = requests.mock.calls.at(-1)!;
+  const stop = new Request(url, init);
+  expect(stop.method).toBe("POST");
+  expect(stop.url).toMatch(/^https:\/\/runtime.example.test\/agent\/grocery\/stop\//);
+  await act(async () => {
+    stream.resolve(
+      new Response(
+        'data: {"type":"RUN_STARTED","threadId":"t","runId":"r"}\n\ndata: {"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n',
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+    );
+    await run;
+  });
+  expect(button.findByType(Text).props.children).toBe("Send");
+  expect(tree.root.findAllByProps({ accessibilityRole: "alert" })).toHaveLength(0);
+  await act(async () => tree.unmount());
+});

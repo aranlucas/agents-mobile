@@ -16,7 +16,6 @@ Each line says what you can do once it ships. Gateway work is in the [agents roa
 - Get a push notification when a long reply finishes while the app is in the background.
 - See which model wrote each reply and how many tokens it used.
 - Rename a conversation.
-- Stop a reply while it is still streaming.
 
 ## Later
 

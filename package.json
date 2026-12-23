@@ -23,6 +23,7 @@
     "fmt:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
     "check": "expo install --check && pnpm lint && pnpm fmt:check && pnpm typecheck",
+    "verify": "pnpm check && pnpm test && AUDIT_E2E=1 EXPO_NO_DOTENV=1 expo export --platform web && e2e run --target web",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -67,6 +68,7 @@
     "@babel/core": "^7.29.21",
     "@better-auth/core": "1.7.31",
     "@e2e-dev/mobile": "0.13.1",
+    "@e2e-dev/web": "0.17.2",
     "@react-native/metro-config": "0.89.1",
     "@types/react": "~19.3.4",
     "@types/react-test-renderer": "^19.3.1",
