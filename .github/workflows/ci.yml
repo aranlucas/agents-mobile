@@ -43,7 +43,9 @@ jobs:
           - name: Test
             run: pnpm test
 
+          # Hosted Ubuntu has the system libraries. The web runner fetches Headless Shell on demand.
           - name: Install Chromium
+            if: ${{ runner.environment != 'github-hosted' }}
             run: pnpm exec e2e-web install chromium --with-deps
 
           - name: Export the web app
