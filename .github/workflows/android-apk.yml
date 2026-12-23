@@ -8,8 +8,10 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+    paths-ignore: [README.md, .github/dependabot.yml, .github/workflows/ci.yml]
   push:
     branches: [main]
+    paths-ignore: [README.md, .github/dependabot.yml, .github/workflows/ci.yml]
 
 permissions:
   contents: read
