@@ -5,6 +5,8 @@ import {
   type AppRuntime,
   type Conversation,
 } from "@/runtime/app-runtime";
+import { Pressable, Text, TextInput } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,9 +67,7 @@ function accountScreen(userId: string | null, children?: React.ReactNode) {
 async function render(element: React.ReactElement) {
   let tree: ReactTestRenderer;
   await act(async () => {
-    tree = create(<AppRuntimeProvider value={runtime}>{element}</AppRuntimeProvider>, {
-      unstable_isConcurrent: false,
-    });
+    tree = create(<AppRuntimeProvider value={runtime}>{element}</AppRuntimeProvider>);
   });
 
   return tree!;
@@ -88,7 +88,7 @@ describe("mobile real feature surface", () => {
     const { default: Grocery } = await import("@/app/grocery");
     fitnessStreaming = true;
     const tree = await render(<Fitness />);
-    const input = () => tree.root.findByType("TextInput").props;
+    const input = () => tree.root.findByType(TextInput).props;
 
     const show = async (screen: React.ReactElement) => {
       await act(async () => {
@@ -106,7 +106,7 @@ describe("mobile real feature surface", () => {
     });
     await show(<Fitness />);
     expect(input().value).toBe("  Next set ");
-    expect(tree.root.findByType("Pressable").props.disabled).toBe(true);
+    expect(tree.root.findByType(Pressable).props.disabled).toBe(true);
     expect(addMessage).not.toHaveBeenCalled();
 
     fitnessStreaming = false;
@@ -132,7 +132,7 @@ describe("mobile real feature surface", () => {
     await act(async () => {
       tree = create(accountScreen("first", <Travel />));
     });
-    const input = () => tree.root.findByType("TextInput").props;
+    const input = () => tree.root.findByType(TextInput).props;
     await act(async () => {
       input().onChangeText("Unsent trip");
     });
@@ -169,7 +169,7 @@ describe("mobile real feature surface", () => {
     );
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("First message");
     });
@@ -180,7 +180,7 @@ describe("mobile real feature surface", () => {
     });
     expect(getToken).toHaveBeenCalledOnce();
     expect(runAgent).not.toHaveBeenCalled();
-    expect(tree.root.findByType("Pressable").props.disabled).toBe(true);
+    expect(tree.root.findByType(Pressable).props.disabled).toBe(true);
     await act(async () => {
       input.props.onChangeText("Next draft");
     });
@@ -207,7 +207,7 @@ describe("mobile real feature surface", () => {
     );
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Do not send after leaving");
     });
@@ -231,7 +231,7 @@ describe("mobile real feature surface", () => {
     getToken.mockResolvedValueOnce(null);
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Keep this draft");
     });
@@ -251,7 +251,7 @@ describe("mobile real feature surface", () => {
     getToken.mockRejectedValueOnce(new Error("Offline"));
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Keep this draft");
     });
@@ -278,7 +278,7 @@ describe("mobile real feature surface", () => {
     runAgent.mockRejectedValueOnce(new Error("Connection dropped"));
     const { default: Screen } = await import("@/app/travel");
     const tree = await render(<Screen />);
-    const input = tree.root.findByType("TextInput");
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("A single request");
     });
@@ -306,11 +306,11 @@ describe("mobile real feature surface", () => {
     const travel = await render(<TravelScreen />);
     const fitness = await render(<FitnessScreen />);
 
-    const travelSafe = travel.root.findAllByType("SafeAreaView");
+    const travelSafe = travel.root.findAllByType(SafeAreaView);
     expect(travelSafe).toHaveLength(1);
     expect(travelSafe[0]?.props.edges).toEqual(["top"]);
 
-    expect(fitness.root.findAllByType("SafeAreaView").map((node) => node.props.edges)).toEqual([
+    expect(fitness.root.findAllByType(SafeAreaView).map((node) => node.props.edges)).toEqual([
       ["top"],
     ]);
 
@@ -329,7 +329,7 @@ describe("mobile real feature surface", () => {
 
     const { default: WellnessScreen } = await import("@/app/wellness");
     const tree = await render(<WellnessScreen />);
-    const labels = tree.root.findAllByType("Text").map((node) => node.props.children);
+    const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
 
     expect(labels).toEqual(
       expect.arrayContaining(["An active week", "Prepare lunches", "Walk after dinner"]),

@@ -14,11 +14,10 @@
     "target": "ESNext",
     "strict": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@test/*": ["./test/*"]
+      "@/*": ["./src/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules", "metro.config.js", "android", "ios", "**/*.test.ts", "**/*.test.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  "exclude": ["node_modules", "metro.config.js", "android", "ios"],
   "extends": "expo/tsconfig.base.json"
 }
