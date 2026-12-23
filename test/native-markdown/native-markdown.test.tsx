@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ReactElement, ReactNode } from "react";
 import { isValidElement } from "react";
+import { ActivityIndicator, Linking, Text } from "react-native";
 import type { ASTNode } from "react-native-markdown-display";
 import { describe, expect, it, vi } from "vitest";
 
@@ -131,7 +132,7 @@ describe("NativeMarkdown rendering rules", () => {
 
     const selectionFlags = () =>
       tree.root
-        .findAllByType("Text")
+        .findAllByType(Text)
         .map((node) => node.props.selectable)
         .filter((value) => value !== undefined);
 
@@ -196,7 +197,7 @@ it("renders task list markers, preserving task-like prose", async () => {
     tree = create(<NativeMarkdown>{"[x] Not a task\n\n- [x] Done\n- [ ] Todo"}</NativeMarkdown>);
   });
 
-  const text = tree.root.findAllByType("Text");
+  const text = tree.root.findAllByType(Text);
   const labels = text.map((node) => node.props.children);
   expect(labels).toContain("[x] Not a task");
   expect(labels).toContain("Done");
@@ -223,7 +224,7 @@ it("preserves ordered-list numbering across blocks and inside a bullet list", as
     );
   });
 
-  const labels = tree.root.findAllByType("Text").map((node) => node.props.children);
+  const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
   expect(labels).toContainEqual([1, "."]);
   expect(labels).toContainEqual([2, "."]);
   expect(labels).toContainEqual([7, "."]);
@@ -241,7 +242,7 @@ it("repairs incomplete formatting on the live block until streaming ends", async
     tree = create(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
   });
 
-  const labels = () => tree.root.findAllByType("Text").map((node) => node.props.children);
+  const labels = () => tree.root.findAllByType(Text).map((node) => node.props.children);
   expect(labels()).toContain("**previous");
   expect(labels()).toContain("live");
   expect(labels()).not.toContain("**live");
@@ -303,22 +304,26 @@ it("preserves an image loading in a markdown block when a paragraph is inserted 
   await act(async () => {
     tree = create(<NativeMarkdown>{markdown}</NativeMarkdown>);
   });
-  const image = tree!.root.findByType("Image");
+
+  const image = tree!.root.find(
+    (node) => node.props.accessibilityLabel === "Milk" && node.props.onLoadStart,
+  );
+
   expect(image.props.source).toEqual({ uri: "https://images.example.test/milk.png" });
   expect(image.props.onLayout).toBeTypeOf("function");
   await act(async () => {
     image.props.onLayout({ nativeEvent: { layout: { width: 240 } } });
     image.props.onLoadStart();
   });
-  expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(1);
+  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(1);
   await act(async () => {
     tree.update(<NativeMarkdown>{`Product matches\n\n${markdown}`}</NativeMarkdown>);
   });
-  expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(1);
+  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(1);
   await act(async () => {
-    tree!.root.findByType("Image").props.onLoad();
+    image.props.onLoad();
   });
-  expect(tree!.root.findAllByType("ActivityIndicator")).toHaveLength(0);
+  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
   await act(async () => {
     tree!.unmount();
   });
@@ -333,24 +338,43 @@ const buildTable = (text: string, prefix: string) => {
   return { cell, parents: [row, body, tableNode] };
 };
 
+async function pressLink(markdown: string) {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<NativeMarkdown>{markdown}</NativeMarkdown>);
+  });
+  const link = tree.root.findAllByType(Text).find((node) => node.props.onPress);
+  expect(link).toBeDefined();
+  await act(async () => {
+    link!.props.onPress();
+  });
+  await act(async () => {
+    tree.unmount();
+  });
+}
+
 // CommonMark reference definitions resolve across paragraphs and container blocks.
 it.each([
   "[Docs][guide]\n\n[guide]: https://example.com/guide",
   "[Docs][]\n\n> [Docs]: https://example.com/guide",
   "[guide]\n\n- [guide]: https://example.com/guide",
 ])("resolves document-wide reference targets: %s", async (markdown) => {
-  const onLinkPress = vi.fn(() => false);
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<NativeMarkdown onLinkPress={onLinkPress}>{markdown}</NativeMarkdown>);
-  });
-  const link = tree.root.findAllByType("Text").find((node) => node.props.onPress);
-  expect(link).toBeDefined();
-  await act(async () => {
-    link!.props.onPress();
-  });
-  expect(onLinkPress).toHaveBeenCalledWith("https://example.com/guide");
-  await act(async () => {
-    tree.unmount();
-  });
+  using openURL = vi.spyOn(Linking, "openURL");
+  await pressLink(markdown);
+  expect(openURL).toHaveBeenCalledExactlyOnceWith("https://example.com/guide");
+});
+
+it.each(["http://example.test/guide", "mailto:help@example.test"])(
+  "opens supported links through the native URL handler: %s",
+  async (url) => {
+    using openURL = vi.spyOn(Linking, "openURL");
+    await pressLink(`[Contact](${url})`);
+    expect(openURL).toHaveBeenCalledExactlyOnceWith(url);
+  },
+);
+
+it("keeps app deep links in agent replies out of the native URL handler", async () => {
+  using openURL = vi.spyOn(Linking, "openURL");
+  await pressLink("[Open](agents://auth/sso-callback)");
+  expect(openURL).not.toHaveBeenCalled();
 });

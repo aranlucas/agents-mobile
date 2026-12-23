@@ -19,17 +19,13 @@ export default defineConfig({
     tsconfigPaths: true,
     alias: [
       {
-        find: "react-native/Libraries/Core/InitializeCore",
-        replacement: resolve(__dirname, "./test/empty-stub.ts"),
+        find: "react-native",
+        replacement: resolve(import.meta.dirname, "./test/react-native-stub.ts"),
       },
-      { find: "react-native", replacement: resolve(__dirname, "./test/react-native-stub.ts") },
       {
         find: "react-native-safe-area-context",
-        replacement: resolve(__dirname, "./test/safe-area-context-stub.ts"),
+        replacement: resolve(import.meta.dirname, "./test/safe-area-context-stub.ts"),
       },
-      // Deprecated CJS polyfill (see test/text-encoding-stub.ts): no ESM named
-      // exports for Node to bind. Redirected to node:util globals.
-      { find: /^text-encoding$/, replacement: resolve(__dirname, "./test/text-encoding-stub.ts") },
     ],
   },
   test: {
@@ -41,18 +37,13 @@ export default defineConfig({
       },
     },
     server: {
-      // Inline the whole chain down to the broken package (vitest docs): the
-      // real CopilotKit package whose polyfills import the deprecated
-      // `text-encoding` CJS, which Node cannot bind ESM names from. Inlined
-      // modules go through Vite, where the alias above redirects it to the
-      // node:util stub. `react-native` itself stays stubbed via its alias.
+      // Keep the SDK provider and hooks in the same React context and let
+      // Vite handle the SDK's named imports from the CJS encoding polyfill.
       deps: {
         inline: [
           /@copilotkit\/react-native/,
           /@copilotkit\/react-core/,
-          "text-encoding",
           "react-native-markdown-display",
-          "react-native-fit-image",
         ],
       },
     },

@@ -15,6 +15,8 @@ export const Pressable = "Pressable";
 
 export const ScrollView = "ScrollView";
 
+export const Linking = { openURL: async (_url: string) => undefined };
+
 export function FlatList<T>({
   data,
   keyExtractor,

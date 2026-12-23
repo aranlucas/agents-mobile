@@ -1,10 +1,6 @@
 import { memo, useMemo } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import Markdown, {
-  MarkdownIt,
-  type MarkdownProps,
-  type RenderRules,
-} from "react-native-markdown-display";
+import Markdown, { MarkdownIt, type MarkdownProps } from "react-native-markdown-display";
 import remend from "remend";
 
 import { splitMarkdownBlocks } from "./blocks";
@@ -13,10 +9,9 @@ import { taskListPlugin } from "./task-list-plugin";
 
 export type NativeMarkdownStyle = NonNullable<MarkdownProps["style"]>;
 
-export type NativeMarkdownProps = {
+type NativeMarkdownProps = {
   children: string;
   isStreaming?: boolean;
-  onLinkPress?: (url: string) => boolean;
   style?: NativeMarkdownStyle;
 };
 
@@ -24,19 +19,12 @@ const markdownIt = new MarkdownIt({ typographer: true }).use(taskListPlugin);
 
 type MarkdownBlockProps = {
   children: string;
-  markdownRules: RenderRules;
-  onLinkPress: (url: string) => boolean;
   style: NativeMarkdownStyle;
 };
 
-const MarkdownBlock = memo(function MarkdownBlock({
-  children,
-  markdownRules: rules,
-  onLinkPress,
-  style,
-}: MarkdownBlockProps) {
+const MarkdownBlock = memo(function MarkdownBlock({ children, style }: MarkdownBlockProps) {
   return (
-    <Markdown markdownit={markdownIt} onLinkPress={onLinkPress} rules={rules} style={style}>
+    <Markdown markdownit={markdownIt} onLinkPress={safeLink} rules={markdownRules} style={style}>
       {children}
     </Markdown>
   );
@@ -45,7 +33,6 @@ const MarkdownBlock = memo(function MarkdownBlock({
 export const NativeMarkdown = memo(function NativeMarkdown({
   children,
   isStreaming = false,
-  onLinkPress = safeLink,
   style,
 }: NativeMarkdownProps) {
   const mergedStyle = useMemo(() => mergeStyles(style), [style]);
@@ -60,12 +47,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   return (
     <View>
       {blocks.map((block) => (
-        <MarkdownBlock
-          key={block.key}
-          markdownRules={markdownRules}
-          onLinkPress={onLinkPress}
-          style={mergedStyle}
-        >
+        <MarkdownBlock key={block.key} style={mergedStyle}>
           {block.content}
         </MarkdownBlock>
       ))}
@@ -73,7 +55,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   );
 });
 
-function prepareMarkdownBlocks(markdown: string, isStreaming = false) {
+function prepareMarkdownBlocks(markdown: string, isStreaming: boolean) {
   // Reference definitions belong to the entire document, including definitions
   // nested in lists/quotes. Keep their parser context together. False positives
   // (e.g. code containing ]:) only opt out of block memoization.

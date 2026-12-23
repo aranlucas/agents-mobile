@@ -7,4 +7,4 @@ declare module "react-native-markdown-display" {
 
 export { NativeMarkdown } from "./native-markdown";
 
-export type { NativeMarkdownProps, NativeMarkdownStyle } from "./native-markdown";
+export type { NativeMarkdownStyle } from "./native-markdown";
