@@ -2,6 +2,14 @@
 minimumReleaseAge: 0
 
 overrides:
+  # react-native-svg still requests css-select 5, which pins older css-what and domutils majors.
+  "react-native-svg@15>css-select": "7.0.0"
+  # Sentry's Expo-compatible bundler plugin still requests glob 13.
+  "@sentry/bundler-plugins@10>glob": "14.0.6"
+  # Expo 58 fingerprinting still requests minimatch 10.
+  "@expo/fingerprint@0.22>minimatch": "11.0.10"
+  # CopilotKit and its Markdown renderers still request KaTeX 0.16.
+  "katex@0.16": "0.18.2"
   "ws@>=8.0.0 <8.23.2": "^8.23.2"
   "react-native-markdown-display>markdown-it": "^14.3.3"
   "xcode@3>uuid": "11.1.1"
