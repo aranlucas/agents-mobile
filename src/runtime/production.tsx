@@ -6,11 +6,11 @@ import { CopilotKitProvider } from "@copilotkit/react-native/headless";
 import Constants from "expo-constants";
 import { StatusBar } from "expo-status-bar";
 import { Redirect, Tabs } from "expo-router";
-import { Dumbbell, HeartPulse, Plane, ShoppingCart } from "lucide-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { getCopilotKitRuntimeUrl } from "@/utils/agent-config";
 import { Sentry } from "@/utils/sentry";
 import { AccountAgentProvider } from "@/components/app-providers";
+import { agentIcons } from "./agent-icons";
 import { AppRuntimeProvider } from "./app-runtime";
 import { SdkConversationProvider, SdkProductTool } from "./sdk-runtime";
 import type { LayoutBindings } from "./root-layout";
@@ -91,7 +91,7 @@ export const productionBindings: LayoutBindings = {
   navigation: {
     Tabs,
     Redirect,
-    icons: { travel: Plane, grocery: ShoppingCart, fitness: Dumbbell, wellness: HeartPulse },
+    icons: agentIcons,
   },
   StatusBar,
   wrap: Sentry.wrap,

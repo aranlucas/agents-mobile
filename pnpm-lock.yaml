@@ -250,8 +250,8 @@ importers:
         specifier: ~58.1.0
         version: 58.1.0(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))
       lucide-react-native:
-        specifier: ^1.95.0
-        version: 1.95.0(@types/react@19.3.4)(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -4881,8 +4881,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react-native@1.95.0:
-    resolution: {integrity: sha512-GOM4jfElUE4lzMoe4ZvF2EC3Zc9TUHOMxAL4QE1VomYHVuw+wAGj7g6HjU6BY+CC9rKwq/LIVyWxgI3vWRLtBw==}
+  lucide-react-native@1.96.0:
+    resolution: {integrity: sha512-suYedcRK0kMiEdMdBZXC0xfMQu3Ewxjn+Q8Px9itlphgppkLIM5FIpOsCPMk6RZa9MUUlZ+aJ9jHUttqlUyGpQ==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -11359,7 +11359,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react-native@1.95.0(@types/react@19.3.4)(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0):
+  lucide-react-native@1.96.0(@types/react@19.3.4)(react-native-svg@15.16.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@11.0.0))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0)
