@@ -307,6 +307,9 @@ importers:
       '@e2e-dev/mobile':
         specifier: 0.13.1
         version: 0.13.1(@e2e-dev/core@0.26.1)(e2e@0.26.1)
+      '@e2e-dev/web':
+        specifier: 0.17.2
+        version: 0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1)
       '@react-native/metro-config':
         specifier: 0.89.1
         version: 0.89.1(@babel/core@7.29.21(supports-color@11.0.0))(bufferutil@4.3.0)(supports-color@11.0.0)(utf-8-validate@6.2.0)
@@ -1151,6 +1154,17 @@ packages:
     peerDependenciesMeta:
       ai:
         optional: true
+      e2e:
+        optional: true
+
+  '@e2e-dev/web@0.17.2':
+    resolution: {integrity: sha512-GmEQ1sSdRbSgmEDvtEVvbVTK3fNouQmPgmRUnBUOLSF0I2uRtzweBPEauzKUiLBGzeg0vQrU2ZBRML659/odNA==}
+    engines: {node: ^22.22.3 || >=24.8.0}
+    hasBin: true
+    peerDependencies:
+      '@e2e-dev/core': '>=0.25.1 <1'
+      e2e: '>=0.25.1 <1'
+    peerDependenciesMeta:
       e2e:
         optional: true
 
@@ -5600,6 +5614,11 @@ packages:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   plist@3.1.1:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
     engines: {node: '>=10.4.0'}
@@ -7726,6 +7745,13 @@ snapshots:
       '@napi-rs/image': 1.16.0
       agent-device: 0.21.45
       zod: 4.6.7
+    optionalDependencies:
+      e2e: 0.26.1
+
+  '@e2e-dev/web@0.17.2(@e2e-dev/core@0.26.1)(e2e@0.26.1)':
+    dependencies:
+      '@e2e-dev/core': 0.26.1
+      playwright-core: 1.65.1
     optionalDependencies:
       e2e: 0.26.1
 
@@ -12677,6 +12703,8 @@ snapshots:
       pngjs: 7.0.0
 
   pkce-challenge@5.0.1: {}
+
+  playwright-core@1.65.1: {}
 
   plist@3.1.1:
     dependencies:

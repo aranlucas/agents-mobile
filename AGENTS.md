@@ -3,6 +3,8 @@
 - Use `pnpm`; run `pnpm check && pnpm test` sequentially when validating changes.
 - `src/native-markdown` wraps `react-native-markdown-display` with streaming repair, tables and task lists; keep its tests in `test/native-markdown`.
 
+Run `pnpm verify` (about 12 seconds with warm caches) for check, Vitest, Expo web export and the Chromium fixture journey. Install Chromium once with `pnpm exec e2e-web install chromium` (add `--with-deps` on Linux if needed). No emulator or secrets are required. Native builds, real sign-in and the live gateway are excluded.
+
 ## Scripts: native first
 
 Before adding a script file or a package script that runs one, use the first option that works:
