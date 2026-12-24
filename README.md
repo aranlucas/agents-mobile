@@ -10,7 +10,6 @@ Use the Node.js version in [`.node-version`](.node-version) and pnpm version in 
 
 ```sh
 pnpm install
-cp .env.example .env.local   # then set the shared auth client ID
 pnpm android                 # or: pnpm ios, pnpm web
 ```
 
@@ -20,7 +19,7 @@ pnpm android                 # or: pnpm ios, pnpm web
 
 ## Configure sign-in
 
-Set these in `.env.local` or each EAS environment:
+[`varlock`](https://varlock.dev) loads these from the `/agents-mobile` folder of our Infisical (`dev` environment) through [`.env.schema`](.env.schema) when you run `pnpm start`, `web`, `android` or `ios`. It reads the login from the macOS Keychain service `infisical-personal-dev`. Without Infisical, set `NO_INFISICAL=true` and put the values in `.env.local`. EAS environments still hold their own copies:
 
 - `EXPO_PUBLIC_AUTH_CLIENT_ID`: a public client created at https://auth.aranlucas.workers.dev/account/operator, one per environment. Redirect `agents://auth/sso-callback` (a custom Expo scheme changes it), `token_endpoint_auth_method` `none`, `authorization_code` with S256 PKCE, and `refresh_token`. No secret or logout redirect.
 - `EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL`: `https://agents-gateway-development.up.railway.app` for development and preview, `https://agents-gateway.up.railway.app` for production. It is also the token audience.
