@@ -17,7 +17,13 @@ import {
 } from "react-native";
 import { ChatHistory } from "@/components/chat-history";
 import { ScreenSafeArea } from "@/components/screen-safe-area";
-import { useAgentDrafts, useAppRuntime, useConversation } from "@/runtime/app-runtime";
+import {
+  useAgentDrafts,
+  useAppRuntime,
+  useConversation,
+  type Conversation,
+  type Session,
+} from "@/runtime/app-runtime";
 import { useThreads, type Threads } from "@/runtime/use-threads";
 import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
 import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
@@ -98,6 +104,65 @@ function toDisplayItems(message: AgentMessage, index: number): DisplayItem[] {
   }
 
   return items;
+}
+
+/**
+ * Sends a message and returns what to tell the user if it failed. Kept out of the component:
+ * React Compiler skips components with conditionals inside try/catch, which would leave the
+ * whole chat screen unmemoized.
+ */
+async function sendMessage({
+  agent,
+  agentId,
+  content,
+  session: { getToken, userId, shoppingToken },
+  isMounted,
+  onAdded,
+}: {
+  agent: Conversation;
+  agentId: AgentId;
+  content: string;
+  session: Session;
+  isMounted: () => boolean;
+  onAdded: () => void;
+}): Promise<string | undefined> {
+  let added = false;
+
+  try {
+    await runWithCurrentToken({
+      copilotkit: agent,
+      getToken: async () => {
+        const token = await getToken();
+
+        if (!isMounted()) throw new Error("Conversation closed during authentication");
+
+        return token;
+      },
+      userId,
+      shoppingToken: agentId === "grocery" || agentId === "wellness" ? shoppingToken : undefined,
+      run: () => {
+        if (!isMounted()) return Promise.resolve();
+
+        agent.addMessage({
+          id: `user_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+          role: "user",
+          content,
+        });
+        added = true;
+        onAdded();
+
+        return agent.run();
+      },
+    });
+
+    return undefined;
+  } catch (error) {
+    if (error instanceof SignedOutError) return error.message;
+
+    return added
+      ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
+      : "Your message was not sent. Check your connection and sign-in, then try again.";
+  }
 }
 
 export function AgentScreen<TState extends AgentState>(props: Props<TState>) {
@@ -214,46 +279,21 @@ function AgentScreenContent<TState extends AgentState>({
     submitting.current = true;
     setIsSubmitting(true);
     setSendError(undefined);
-    let added = false;
 
-    try {
-      await runWithCurrentToken({
-        copilotkit: agent,
-        getToken: async () => {
-          const token = await getToken();
+    const failure = await sendMessage({
+      agent,
+      agentId,
+      content,
+      session: { getToken, userId, shoppingToken },
+      isMounted: () => mounted.current,
+      // Do not erase a newer draft typed while authentication was pending.
+      onAdded: () =>
+        setDrafts((current) =>
+          current[agentId] === input ? { ...current, [agentId]: "" } : current,
+        ),
+    });
 
-          if (!mounted.current) throw new Error("Conversation closed during authentication");
-
-          return token;
-        },
-        userId,
-        shoppingToken: agentId === "grocery" || agentId === "wellness" ? shoppingToken : undefined,
-        run: () => {
-          if (!mounted.current) return Promise.resolve();
-
-          agent.addMessage({
-            id: `user_${Date.now()}_${Math.random().toString(36).slice(2)}`,
-            role: "user",
-            content,
-          });
-          added = true;
-          // Do not erase a newer draft typed while authentication was pending.
-          setDrafts((current) =>
-            current[agentId] === input ? { ...current, [agentId]: "" } : current,
-          );
-
-          return agent.run();
-        },
-      });
-    } catch (error) {
-      setSendError(
-        error instanceof SignedOutError
-          ? error.message
-          : added
-            ? "Your message is in the conversation, but the reply could not be confirmed. Check the conversation before sending it again."
-            : "Your message was not sent. Check your connection and sign-in, then try again.",
-      );
-    }
+    if (failure) setSendError(failure);
 
     submitting.current = false;
     setIsSubmitting(false);

@@ -261,6 +261,12 @@ function nodeText(node: ASTNode): string {
 }
 
 export const markdownRules: RenderRules = {
+  // The library creates this root node itself, with a new key for every render.
+  body: (_node, children, _parentNodes, styles) => (
+    <View key="body" style={styles._VIEW_SAFE_body}>
+      {children}
+    </View>
+  ),
   table: (node, children, _parentNodes, styles) => (
     <ScrollView
       horizontal

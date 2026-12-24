@@ -378,3 +378,26 @@ it("keeps app deep links in agent replies out of the native URL handler", async 
   await pressLink("[Open](agents://auth/sso-callback)");
   expect(openURL).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["list", "- **Milk** and eggs\n- Bread", " rolls\n- Apples"],
+  ["table", "| Item | Qty |\n| --- | --- |\n| Milk | 2 |", "\n| Eggs | 12 |"],
+])("keeps the views already on screen as a streamed %s grows", async (_name, markdown, more) => {
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = create(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
+  });
+  const texts = () => tree.root.findAllByType(Text);
+  const before = texts();
+  await act(async () => {
+    tree.update(<NativeMarkdown isStreaming>{markdown + more}</NativeMarkdown>);
+  });
+  const after = new Set(texts());
+
+  expect(after.size).toBeGreaterThan(before.length);
+  // The test renderer returns the same instance only while its view stays mounted.
+  expect(before.filter((text) => !after.has(text))).toHaveLength(0);
+  await act(async () => {
+    tree.unmount();
+  });
+});
