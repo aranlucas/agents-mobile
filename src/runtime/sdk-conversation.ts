@@ -64,7 +64,9 @@ export function adaptConversation(
   [running, setRunning]: [boolean, (running: boolean) => void],
 ): Conversation {
   return {
-    messages: agent.messages,
+    // The SDK pushes onto this array and extends streamed messages in place. Compiled components
+    // compare by reference, so give them a new array for each update.
+    messages: [...agent.messages],
     state: agent.state,
     isRunning: running || agent.isRunning,
     addMessage: (message) => {

@@ -1,6 +1,11 @@
 import { memo, useMemo } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import Markdown, { MarkdownIt, type MarkdownProps } from "react-native-markdown-display";
+import Markdown, {
+  MarkdownIt,
+  parser,
+  type ASTNode,
+  type MarkdownProps,
+} from "react-native-markdown-display";
 import remend from "remend";
 
 import { splitMarkdownBlocks } from "./blocks";
@@ -25,10 +30,25 @@ type MarkdownBlockProps = {
 const MarkdownBlock = memo(function MarkdownBlock({ children, style }: MarkdownBlockProps) {
   return (
     <Markdown markdownit={markdownIt} onLinkPress={safeLink} rules={markdownRules} style={style}>
-      {children}
+      {parser(children, (nodes) => assignStableKeys(nodes, ""), markdownIt)}
     </Markdown>
   );
 });
+
+/**
+ * The library gives every node a new unique key on each parse, so each streamed token would unmount
+ * and rebuild every native view in the growing block. Keys based on position let React update it.
+ */
+function assignStableKeys(nodes: ASTNode[], parentKey: string): ASTNode[] {
+  for (const [index, node] of nodes.entries()) {
+    // An image keeps the size it measured on mount, so a different source needs a new view.
+    const source = node.type === "image" ? `:${node.attributes.src}` : "";
+    node.key = `${parentKey}/${index}:${node.type}${source}`;
+    assignStableKeys(node.children, node.key);
+  }
+
+  return nodes;
+}
 
 export const NativeMarkdown = memo(function NativeMarkdown({
   children,

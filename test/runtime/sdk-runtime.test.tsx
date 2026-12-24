@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import GroceryScreen from "@/app/grocery";
 import { AppProviders } from "@/components/app-providers";
 import { AppRuntimeProvider, type AppRuntime } from "@/runtime/app-runtime";
+import { adaptConversation } from "@/runtime/sdk-conversation";
 import { SdkConversationProvider, SdkProductTool } from "@/runtime/sdk-runtime";
 
 const toolCall = {
@@ -236,6 +237,21 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
   expect(input.props.value).toBe("");
   expect(labels()).toContain("Find milk");
+  await act(async () => tree.unmount());
+});
+
+it("gives compiled screens a new message list when the SDK adds to its own in place", async () => {
+  const { client, tree } = await renderGrocery();
+  const agent = openAgent(client);
+
+  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
+
+  const adapt = () => adaptConversation(agent, client, [false, () => undefined]).messages;
+  const before = adapt();
+  await act(async () => agent.addMessage({ id: "sent", role: "user", content: "Find milk" }));
+
+  expect(before).toEqual([]);
+  expect(adapt()).toMatchObject([{ id: "sent", content: "Find milk" }]);
   await act(async () => tree.unmount());
 });
 
