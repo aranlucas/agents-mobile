@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode, type ComponentType
 import type { ToolCall, useFrontendTool, useAgent } from "@copilotkit/react-native/headless";
 import type { ProductResults } from "@/types/product-results";
 import type { AgentId } from "@/types";
+import type { ThreadStore } from "@/utils/thread-store";
 
 export type Session = {
   shoppingToken?: string;
@@ -12,6 +13,7 @@ export type Session = {
 export type Conversation = {
   messages: NonNullable<ReturnType<typeof useAgent>["agent"]>["messages"];
   state: unknown;
+  /** True until the whole reply settles, including follow-up runs after a tool call. */
   isRunning: boolean;
   addMessage(message: { id: string; role: "user"; content: string }): void;
   run(): Promise<void>;
@@ -25,7 +27,15 @@ export type ProductTool = Parameters<typeof useFrontendTool<ProductResults>>[0];
 /** Application ports. SDK hooks stay in the production adapter, native I/O at the root. */
 export type AppRuntime = {
   session: Session;
-  ConversationProvider: ComponentType<{ agentId: AgentId; children: ReactNode }>;
+  threads: ThreadStore;
+  /** Owns one thread for as long as it is mounted. Threads never share messages or state. */
+  ConversationProvider: ComponentType<{
+    agentId: AgentId;
+    threadId: string;
+    /** Load the thread's stored messages and state on mount. */
+    restore: boolean;
+    children: ReactNode;
+  }>;
   ProductTool: ComponentType<{ tool: ProductTool }>;
 };
 
@@ -73,6 +83,9 @@ export function useAppRuntime(): AppRuntime {
 export type ConversationValue = {
   conversation: Conversation | undefined;
   retryConnection?: () => void;
+  /** Loading a stored conversation. Undefined once it is ready, or for a new chat. */
+  restoring?: "pending" | "failed";
+  retryRestore: () => void;
   renderToolCall: (input: { toolCall: ToolCall }) => ReactNode;
 };
 

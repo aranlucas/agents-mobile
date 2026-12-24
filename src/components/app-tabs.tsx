@@ -1,14 +1,7 @@
 import { useNavigation, type TabIconProps } from "@/runtime/navigation";
 import { useColorScheme } from "react-native";
 
-import { AGENT_ORDER, type AgentId } from "@/types";
-
-const titles: Record<AgentId, string> = {
-  travel: "Travel",
-  grocery: "Grocery",
-  fitness: "Fitness",
-  wellness: "Wellness",
-};
+import { AGENT_ORDER, agentTitles, type AgentId } from "@/types";
 
 function AgentIcon({ agentId, color, size }: TabIconProps & { agentId: AgentId }) {
   const { icons } = useNavigation();
@@ -19,7 +12,7 @@ function AgentIcon({ agentId, color, size }: TabIconProps & { agentId: AgentId }
 
 const tabOptions = AGENT_ORDER.map((id) => ({
   id,
-  title: titles[id],
+  title: agentTitles[id],
   tabBarIcon: (props: TabIconProps) => <AgentIcon agentId={id} {...props} />,
 }));
 

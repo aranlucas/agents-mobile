@@ -1,4 +1,4 @@
-import { createElement, Fragment, type ReactElement } from "react";
+import { createElement, Fragment, type ReactElement, type ReactNode } from "react";
 import type { ImageProps, TextStyle, ViewStyle as NativeViewStyle } from "react-native";
 // Minimal `react-native` stub for running unit tests under Node. The host
 // component names keep react-test-renderer traversal simple.
@@ -21,21 +21,51 @@ export function FlatList<T>({
   data,
   keyExtractor,
   renderItem,
+  ListHeaderComponent,
   ListFooterComponent,
 }: {
   data: readonly T[];
   keyExtractor: (item: T) => string;
   renderItem: (row: { item: T; index: number }) => ReactElement | null;
+  ListHeaderComponent?: ReactElement | null;
   ListFooterComponent?: ReactElement | null;
 }) {
   return createElement(
     Fragment,
     null,
+    ListHeaderComponent,
     data.map((item, index) =>
       createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item, index })),
     ),
     ListFooterComponent,
   );
+}
+
+export function SectionList<T, S extends { data: readonly T[] }>({
+  sections,
+  keyExtractor,
+  renderItem,
+  renderSectionHeader,
+}: {
+  sections: readonly S[];
+  keyExtractor: (item: T) => string;
+  renderItem: (row: { item: T }) => ReactElement | null;
+  renderSectionHeader: (row: { section: S }) => ReactElement | null;
+}) {
+  return createElement(
+    Fragment,
+    null,
+    ...sections.flatMap((section) => [
+      renderSectionHeader({ section }),
+      ...section.data.map((item) =>
+        createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item })),
+      ),
+    ]),
+  );
+}
+
+export function Modal({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return visible ? children : null;
 }
 
 // Native image sizing has no network implementation in Node. The real FitImage

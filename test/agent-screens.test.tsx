@@ -29,6 +29,7 @@ let currentState: Conversation["state"] = {};
 
 const runtime: AppRuntime = {
   session: { getToken, userId: "user-123" },
+  threads: { list: async () => [], remove: async () => undefined },
   ConversationProvider: ({ agentId, children }) => (
     <ConversationProvider
       value={{
@@ -43,6 +44,7 @@ const runtime: AppRuntime = {
           setHeaders,
         },
         renderToolCall: () => null,
+        retryRestore: () => undefined,
       }}
     >
       {children}
@@ -65,6 +67,11 @@ function accountScreen(userId: string | null, children?: React.ReactNode) {
       </AppRuntimeProvider>
     </AccountAgentProvider>
   );
+}
+
+/** The composer comes last, after the header's buttons. */
+function sendButton(tree: ReactTestRenderer) {
+  return tree.root.findAllByType(Pressable).at(-1)!;
 }
 
 async function render(element: React.ReactElement) {
@@ -110,7 +117,7 @@ describe("mobile real feature surface", () => {
     });
     await show(<Fitness />);
     expect(input().value).toBe("  Next set ");
-    const button = tree.root.findByType(Pressable);
+    const button = sendButton(tree);
     expect(button.findByType(Text).props.children).toBe("Stop");
     expect(button.props.disabled).toBe(false);
     await act(async () => {
@@ -192,7 +199,7 @@ describe("mobile real feature surface", () => {
     });
     expect(getToken).toHaveBeenCalledOnce();
     expect(runAgent).not.toHaveBeenCalled();
-    expect(tree.root.findByType(Pressable).props.disabled).toBe(true);
+    expect(sendButton(tree).props.disabled).toBe(true);
     await act(async () => {
       input.props.onChangeText("Next draft");
     });

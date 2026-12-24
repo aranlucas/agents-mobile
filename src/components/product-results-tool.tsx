@@ -111,7 +111,6 @@ export function GroceryProductResultsTool() {
     <ProductTool
       tool={{
         name: PRODUCT_RESULTS_TOOL_NAME,
-        agentId: "grocery",
         description:
           "Display Kroger product matches in native product cards after search_products succeeds. Copy exact product facts from the search result; never invent products or prices.",
         parameters: productResultsSchema,

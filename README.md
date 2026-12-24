@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/aranlucas/agents-mobile/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aranlucas/agents-mobile/actions/workflows/ci.yml)
 
-Expo client for travel, grocery, fitness, and wellness workflows served by the Go [Agents gateway](https://github.com/aranlucas/agents). Each tab pairs a conversation with a summary of the agent's state. Planned features and known bugs are in [ROADMAP.md](ROADMAP.md).
+Expo client for travel, grocery, fitness, and wellness workflows served by the Go [Agents gateway](https://github.com/aranlucas/agents). Each tab pairs a conversation with a summary of the agent's state, reopens its latest conversation on launch, and lists earlier ones to reopen or delete. Planned features and known bugs are in [ROADMAP.md](ROADMAP.md).
 
 ## Configure the app
 

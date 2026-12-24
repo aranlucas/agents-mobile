@@ -26,6 +26,10 @@ export default defineConfig({
         find: "react-native-safe-area-context",
         replacement: resolve(import.meta.dirname, "./test/safe-area-context-stub.ts"),
       },
+      {
+        find: /^lucide-react-native\/icons\/.+/,
+        replacement: resolve(import.meta.dirname, "./test/lucide-icon-stub.ts"),
+      },
     ],
   },
   test: {
