@@ -28,7 +28,9 @@ function daysAgo(time: number, now: Date) {
 }
 
 export function newestFirst(threads: readonly Thread[]) {
-  return threads.toSorted((left, right) => lastActive(right) - lastActive(left));
+  // Hermes in React Native 0.88 has no toSorted: calling it crashes the app on launch.
+  // oxlint-disable-next-line unicorn/no-array-sort
+  return [...threads].sort((left, right) => lastActive(right) - lastActive(left));
 }
 
 /** Groups threads that are already sorted newest first. */
