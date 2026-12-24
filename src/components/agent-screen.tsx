@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import History from "lucide-react-native/icons/history";
+import SquarePen from "lucide-react-native/icons/square-pen";
 import {
   ActivityIndicator,
   FlatList,
@@ -13,8 +15,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { ChatHistory } from "@/components/chat-history";
 import { ScreenSafeArea } from "@/components/screen-safe-area";
 import { useAgentDrafts, useAppRuntime, useConversation } from "@/runtime/app-runtime";
+import { useThreads, type Threads } from "@/runtime/use-threads";
 import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
 import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
 import type { FitnessState, GroceryState, TripState, WellnessState } from "@/types";
@@ -36,6 +40,8 @@ type AgentScreenConfig<TState extends AgentState> = {
 type Props<TState extends AgentState> = {
   config: AgentScreenConfig<TState>;
   initialState: TState;
+  /** Tools the agent can call. Mounted once per live conversation. */
+  tools?: ReactNode;
 };
 
 type DisplayMessage = { id: string; role: "user" | "assistant"; content: string };
@@ -96,15 +102,72 @@ function toDisplayItems(message: AgentMessage, index: number): DisplayItem[] {
 
 export function AgentScreen<TState extends AgentState>(props: Props<TState>) {
   const { ConversationProvider } = useAppRuntime();
+  const { id: agentId } = props.config;
+  const threads = useThreads(agentId);
+  const [showHistory, setShowHistory] = useState(false);
 
+  // Leaving a conversation mid-reply keeps it mounted, off screen, until the reply has settled.
   return (
-    <ConversationProvider agentId={props.config.id}>
-      <AgentScreenContent {...props} />
-    </ConversationProvider>
+    <>
+      {threads.live.map(({ id, restore, deleted }) => (
+        <ConversationProvider key={id} agentId={agentId} threadId={id} restore={restore}>
+          {props.tools}
+          {id === threads.openId ? (
+            <AgentScreenContent
+              {...props}
+              threads={threads}
+              deleteError={showHistory ? undefined : threads.deleteError}
+              onShowHistory={() => {
+                threads.refresh();
+                setShowHistory(true);
+              }}
+            />
+          ) : (
+            <BackgroundReply deleted={deleted} onSettled={() => threads.settle(id)} />
+          )}
+        </ConversationProvider>
+      ))}
+      <ChatHistory
+        agentId={agentId}
+        accentColor={props.config.accentColor}
+        threads={threads}
+        visible={showHistory}
+        onClose={() => {
+          setShowHistory(false);
+          threads.dismissDeleteError();
+        }}
+      />
+    </>
   );
 }
 
-function AgentScreenContent<TState extends AgentState>({ config, initialState }: Props<TState>) {
+function BackgroundReply({ deleted, onSettled }: { deleted: boolean; onSettled: () => void }) {
+  const { conversation } = useConversation();
+  const isRunning = conversation?.isRunning ?? false;
+
+  const settle = useEffectEvent(onSettled);
+  const stop = useEffectEvent(() => conversation?.stop());
+
+  useEffect(() => {
+    if (!isRunning) settle();
+    else if (deleted) stop();
+  }, [deleted, isRunning]);
+
+  return null;
+}
+
+function AgentScreenContent<TState extends AgentState>({
+  config,
+  initialState,
+  threads,
+  deleteError,
+  onShowHistory,
+}: Props<TState> & {
+  threads: Threads;
+  /** A deletion that failed after the list was closed. */
+  deleteError: string | undefined;
+  onShowHistory: () => void;
+}) {
   const [drafts, setDrafts] = useAgentDrafts();
   const agentId = config.id;
   const input = drafts[agentId] ?? "";
@@ -122,19 +185,31 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
   const scrollRef = useRef<FlatList<DisplayItem>>(null);
 
   const { session } = useAppRuntime();
-  const { conversation: agent, renderToolCall, retryConnection } = useConversation();
+
+  const { conversation, renderToolCall, retryConnection, restoring, retryRestore } =
+    useConversation();
+
   const { getToken, userId, shoppingToken } = session;
 
-  const messages = (agent?.messages ?? []).flatMap(toDisplayItems);
+  const messages = (conversation?.messages ?? []).flatMap(toDisplayItems);
+  // Once a running reply starts to replay, there is something to show and to stop.
+  const opening = threads.resuming || (restoring === "pending" && messages.length === 0);
+  // The list never loaded, so launch could not find the last conversation.
+  const resumeFailed = threads.error && !threads.threads && messages.length === 0;
 
-  const parsedState = config.summarySchema.safeParse(agent?.state ?? initialState);
+  const agent = opening || restoring === "failed" ? undefined : conversation;
+
+  const replayingAlone =
+    restoring === "pending" && !messages.some((item) => "role" in item && item.role === "user");
+
+  const parsedState = config.summarySchema.safeParse(conversation?.state ?? initialState);
   const state = parsedState.success ? parsedState.data : initialState;
   const isLoading = agent?.isRunning ?? false;
 
   const onSend = useCallback(async () => {
     const content = input.trim();
 
-    if (!content || isLoading || submitting.current || !agent) return;
+    if (!content || isLoading || restoring || submitting.current || !agent) return;
     // Reserve synchronously: SDK isRunning does not cover the auth refresh.
     submitting.current = true;
     setIsSubmitting(true);
@@ -182,13 +257,27 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
 
     submitting.current = false;
     setIsSubmitting(false);
-  }, [input, isLoading, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
+  }, [input, isLoading, restoring, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
 
   const summary = config.renderSummary(state);
-  const buttonDisabled = agent ? !isLoading && (!input.trim() || isSubmitting) : !retryConnection;
-  const connectionLabel = retryConnection ? "Retry" : "Connecting…";
+
+  const buttonDisabled = agent
+    ? !isLoading && (!input.trim() || isSubmitting || restoring !== undefined)
+    : !retryConnection;
+
+  function retryLaunch() {
+    retryConnection?.();
+
+    if (resumeFailed) threads.resume();
+  }
+
+  const connectionLabel = retryConnection ? "Retry" : opening ? "Opening…" : "Connecting…";
   const sendLabel = isLoading ? "Stop" : isSubmitting ? "Sending…" : "Send";
-  const errorMessage = retryConnection ? "Couldn’t connect to the agent." : sendError;
+
+  const errorMessage =
+    retryConnection && !resumeFailed
+      ? "Couldn’t connect to the agent."
+      : (sendError ?? deleteError);
 
   return (
     <ScreenSafeArea style={styles.container}>
@@ -197,54 +286,116 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={[styles.header, { borderTopColor: config.accentColor }]}>
-          <View style={styles.heading}>
-            <Text selectable accessibilityRole="header" style={styles.title}>
-              {config.title}
-            </Text>
-            {!summary && (
-              <Text selectable style={styles.subtitle}>
-                {config.subtitle}
+          <View style={styles.headingRow}>
+            <View style={styles.heading}>
+              <Text selectable accessibilityRole="header" style={styles.title}>
+                {config.title}
               </Text>
-            )}
+              {!summary && (
+                <Text selectable style={styles.subtitle}>
+                  {config.subtitle}
+                </Text>
+              )}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chat history"
+              onPress={onShowHistory}
+              style={styles.headerButton}
+            >
+              <History color="#111" size={22} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="New chat"
+              onPress={threads.startNew}
+              style={styles.headerButton}
+            >
+              <SquarePen color="#111" size={22} />
+            </Pressable>
           </View>
           {summary ? <ScrollView style={styles.summaryScroll}>{summary}</ScrollView> : null}
         </View>
 
-        <FlatList
-          data={messages}
-          keyExtractor={(item) => item.id}
-          ref={scrollRef}
-          style={styles.messageList}
-          contentContainerStyle={styles.messageContent}
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
-          renderItem={({ item: m, index }) => {
-            if ("kind" in m) {
-              const rendered = renderToolCall({ toolCall: m.toolCall });
+        {opening && !retryConnection ? (
+          <View style={styles.notice}>
+            <ActivityIndicator />
+            <Text style={styles.noticeText}>Opening conversation…</Text>
+          </View>
+        ) : restoring === "failed" ? (
+          <View style={styles.notice}>
+            <Text accessibilityRole="alert" style={styles.noticeText}>
+              Couldn’t open this conversation. Nothing was deleted.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={retryRestore}
+              style={styles.noticeButton}
+            >
+              <Text style={styles.noticeButtonText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : resumeFailed ? (
+          <View style={styles.notice}>
+            <Text accessibilityRole="alert" style={styles.noticeText}>
+              {threads.error === "offline"
+                ? "You seem to be offline, so your last conversation couldn’t be opened."
+                : "Your last conversation couldn’t be opened."}{" "}
+              You can start a new one here.
+            </Text>
+            <Pressable accessibilityRole="button" onPress={retryLaunch} style={styles.noticeButton}>
+              <Text style={styles.noticeButtonText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FlatList
+            data={messages}
+            keyExtractor={(item) => item.id}
+            ref={scrollRef}
+            style={styles.messageList}
+            contentContainerStyle={styles.messageContent}
+            onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            renderItem={({ item: m, index }) => {
+              if ("kind" in m) {
+                const rendered = renderToolCall({ toolCall: m.toolCall });
 
-              return rendered ? <View style={styles.toolCall}>{rendered}</View> : null;
+                return rendered ? <View style={styles.toolCall}>{rendered}</View> : null;
+              }
+
+              return (
+                <View
+                  style={[
+                    styles.bubble,
+                    m.role === "user" ? styles.userBubble : styles.agentBubble,
+                  ]}
+                >
+                  {m.role === "user" ? (
+                    <Text selectable style={[styles.bubbleText, styles.userText]}>
+                      {m.content}
+                    </Text>
+                  ) : (
+                    <NativeMarkdown
+                      isStreaming={isLoading && index === messages.length - 1}
+                      style={markdownStyle}
+                    >
+                      {m.content}
+                    </NativeMarkdown>
+                  )}
+                </View>
+              );
+            }}
+            ListHeaderComponent={
+              replayingAlone ? (
+                <Text style={styles.noticeText}>
+                  Still replying. Earlier messages appear when it finishes.
+                </Text>
+              ) : undefined
             }
-
-            return (
-              <View
-                style={[styles.bubble, m.role === "user" ? styles.userBubble : styles.agentBubble]}
-              >
-                {m.role === "user" ? (
-                  <Text selectable style={[styles.bubbleText, styles.userText]}>
-                    {m.content}
-                  </Text>
-                ) : (
-                  <NativeMarkdown
-                    isStreaming={isLoading && index === messages.length - 1}
-                    style={markdownStyle}
-                  >
-                    {m.content}
-                  </NativeMarkdown>
-                )}
-              </View>
-            );
-          }}
-          ListFooterComponent={isLoading ? <ActivityIndicator style={styles.loading} /> : undefined}
-        />
+            ListFooterComponent={
+              isLoading ? <ActivityIndicator style={styles.loading} /> : undefined
+            }
+          />
+        )}
 
         {errorMessage && (
           <Text selectable accessibilityRole="alert" style={styles.sendError}>
@@ -270,7 +421,7 @@ function AgentScreenContent<TState extends AgentState>({ config, initialState }:
               { backgroundColor: buttonDisabled ? "#e5e7eb" : config.accentColor },
               pressed && styles.sendPressed,
             ]}
-            onPress={isLoading ? () => agent?.stop() : (retryConnection ?? onSend)}
+            onPress={isLoading ? () => agent?.stop() : retryConnection ? retryLaunch : onSend}
             accessibilityRole="button"
             disabled={buttonDisabled}
           >
@@ -311,7 +462,19 @@ const styles = StyleSheet.create({
     borderBottomColor: "#e8e8e8",
     backgroundColor: "#fff",
   },
-  heading: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  headingRow: { flexDirection: "row", alignItems: "flex-start", paddingRight: 6 },
+  heading: { flex: 1, paddingLeft: 16, paddingRight: 8, paddingVertical: 12, gap: 4 },
+  headerButton: {
+    width: 44,
+    height: 44,
+    marginTop: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notice: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  noticeText: { color: "#54595f", fontSize: 15, lineHeight: 21, textAlign: "center" },
+  noticeButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
+  noticeButtonText: { color: "#111", fontSize: 15, fontWeight: "600" },
   summaryScroll: { flexGrow: 0, flexShrink: 1 },
   title: { fontSize: 22, fontWeight: "700", color: "#111" },
   subtitle: { fontSize: 15, lineHeight: 21, color: "#54595f" },

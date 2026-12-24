@@ -24,13 +24,15 @@ After a change, export again and reload the page.
 
 ## Drive
 
-The first send always fails, on purpose. The draft must survive it.
+Travel opens on its seeded `Plan Lisbon` chat, so start a new one first. The first send always fails, on purpose. The draft must survive it.
 
 ```sh
 pw() { (cd "$OUT" && npx -y @playwright/cli@latest -s=agents "$@"); }
 send() { pw fill 'getByRole("textbox",{name:"Message"})' "$1"; pw click 'getByRole("button",{name:"Send"})'; }
 pw open http://localhost:8091
 pw resize 390 844
+pw screenshot --filename=resumed.png
+pw click 'getByRole("button",{name:"New chat"})'
 send 'Plan Kyoto'
 pw --raw eval '() => [document.querySelector("textarea").value, document.body.innerText.includes("not sent")]'
 pw screenshot --filename=not-sent.png
@@ -40,11 +42,16 @@ pw screenshot --filename=reply.png
 send 'Stream a reply'
 pw click 'getByRole("button",{name:"Stop"})'
 pw screenshot --filename=stopped.png
+pw click 'getByRole("button",{name:"Chat history"})'
+pw click 'getByRole("button",{name:"Delete Plan Lisbon"})'
+pw click 'getByRole("button",{name:"Delete chat"})'
+pw screenshot --filename=delete-failed.png
+pw click 'getByRole("button",{name:"Close"})'
 pw click 'getByRole("tab",{name:"Grocery"})'
 pw screenshot --filename=grocery.png
 ```
 
-Expect `["Plan Kyoto", true]`, then `["", true]`. Open the PNGs: the error, the reply with its Kyoto card, `Partial reply` with Send back, and an empty Grocery chat.
+Expect `["Plan Kyoto", true]`, then `["", true]`. Open the PNGs: the Lisbon chat with its card, the error, the reply with its Kyoto card, `Partial reply` with Send back, the chat list with a failed delete (the first one always fails) and its row back, and an empty Grocery chat.
 
 Then try to break it. Once two tabs have been opened, find the box by its placeholder, such as `getByPlaceholder("Plan a trip...")`.
 

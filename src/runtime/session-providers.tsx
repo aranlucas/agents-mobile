@@ -2,20 +2,23 @@ import { useState } from "react";
 import { Button, View, Text, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/shared-auth";
-import { CopilotKitProvider } from "@copilotkit/react-native/headless";
+import { CopilotKitProvider, useCopilotKit } from "@copilotkit/react-native/headless";
 import type { ComponentProps, ReactNode } from "react";
 import { AccountAgentProvider } from "@/components/app-providers";
+import { createThreadStore } from "@/utils/thread-store";
 import { AppRuntimeProvider } from "./app-runtime";
 import { SdkConversationProvider, SdkProductTool } from "./sdk-runtime";
 import type { LayoutBindings } from "./root-layout";
 
 export function RuntimeProvider({ children }: { children: ReactNode }) {
   const { userId, getToken, shoppingToken } = useAuth();
+  const { copilotkit } = useCopilotKit();
 
   return (
     <AppRuntimeProvider
       value={{
         session: { userId, getToken, shoppingToken },
+        threads: createThreadStore({ runtimeUrl: copilotkit.runtimeUrl ?? "", getToken }),
         ConversationProvider: SdkConversationProvider,
         ProductTool: SdkProductTool,
       }}

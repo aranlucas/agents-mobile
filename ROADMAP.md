@@ -6,11 +6,6 @@ Each line says what you can do once it ships. Gateway work is in the [agents roa
 
 - Dark mode is half applied: the tab bar turns black while screens stay white, and the status bar text can turn white on a white header.
 
-## Now
-
-- Reopen your earlier conversations in each tab after restarting the app.
-- Delete a conversation.
-
 ## Next
 
 - Get a push notification when a long reply finishes while the app is in the background.

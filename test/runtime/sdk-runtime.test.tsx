@@ -32,6 +32,11 @@ function runtimeInfo() {
   return Response.json({ agents: { grocery: { description: "Grocery" } } });
 }
 
+/** The open conversation's private agent. */
+function openAgent(client: ReturnType<typeof useCopilotKit>["copilotkit"]) {
+  return Object.values(client.agents).find((agent) => agent.agentId?.startsWith("grocery:"));
+}
+
 async function renderGrocery(discover = async () => runtimeInfo()) {
   // React Native exposes window; the SDK deliberately skips runtime discovery in SSR.
   vi.stubGlobal("window", globalThis);
@@ -57,6 +62,7 @@ async function renderGrocery(discover = async () => runtimeInfo()) {
 
   const runtime: AppRuntime = {
     session: { userId: "fixture-user", getToken: async () => "fixture-token" },
+    threads: { list: async () => [], remove: async () => undefined },
     ConversationProvider: SdkConversationProvider,
     ProductTool: SdkProductTool,
   };
@@ -95,7 +101,7 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
   const { client, tree, requests } = await renderGrocery(discover);
   const dispatch = vi.spyOn(client, "runAgent");
   const input = tree.root.findByType(TextInput);
-  const button = tree.root.findByType(Pressable);
+  const button = tree.root.findAllByType(Pressable).at(-1)!;
 
   await act(async () => {
     input.props.onChangeText("  Find milk  ");
@@ -137,7 +143,7 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
   await act(async () => {
     await button.props.onPress();
   });
-  const agent = client.getAgent("grocery");
+  const agent = openAgent(client);
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
   expect(agent?.messages).toMatchObject([{ role: "user", content: "Find milk" }]);
   expect(input.props.value).toBe("");
@@ -152,7 +158,7 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
 
 it("shows the first update immediately and coalesces bursts without dropping the last update", async () => {
   const { client, tree } = await renderGrocery();
-  const agent = client.getAgent("grocery");
+  const agent = openAgent(client);
 
   if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
 
@@ -178,14 +184,13 @@ it("shows the first update immediately and coalesces bursts without dropping the
 it("uses the installed SDK for discovery, live conversation updates, authenticated dispatch, and product rendering", async () => {
   const { client, tree, requests } = await renderGrocery();
   await act(async () => {
-    await vi.waitFor(() => expect(client.getAgent("grocery")).toBeDefined());
+    await vi.waitFor(() => expect(openAgent(client)).toBeDefined());
   });
   expect(requests).toHaveBeenCalled();
-  expect(client.getTool({ toolName: "show_product_results", agentId: "grocery" })).toMatchObject({
-    agentId: "grocery",
-    handler: expect.any(Function),
-  });
-  const agent = client.getAgent("grocery");
+  const agent = openAgent(client);
+  expect(
+    client.getTool({ toolName: "show_product_results", agentId: agent?.agentId }),
+  ).toMatchObject({ agentId: agent?.agentId, handler: expect.any(Function) });
 
   if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
 
@@ -237,7 +242,7 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
 it("stops the active SDK request and returns to Send without a failure alert", async () => {
   const { tree, requests } = await renderGrocery();
   const input = tree.root.findByType(TextInput);
-  const button = tree.root.findByType(Pressable);
+  const button = tree.root.findAllByType(Pressable).at(-1)!;
   const stream = Promise.withResolvers<Response>();
   requests.mockReturnValueOnce(stream.promise).mockResolvedValueOnce(Response.json({}));
   await act(async () => {
