@@ -76,11 +76,16 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: "1"
         run: pnpm exec expo prebuild --platform android --no-install
-      - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # setup-gradle's basic provider hashes every Gradle file under node_modules, which takes over 30 seconds.
+      - name: Restore Gradle caches
+        id: gradle
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-apk-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'app.json', 'app.config.js') }}
+          restore-keys: gradle-apk-${{ runner.os }}-
       # Gradle's build cache does not cover the C++ libraries, which otherwise recompile on every run.
       - name: Restore compiled C++
         id: ccache
@@ -106,10 +111,18 @@ jobs:
         working-directory: android
         run: >-
           ./gradlew assembleRelease --no-daemon --build-cache
-          '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=512m'
+          '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC'
           -PreactNativeArchitectures=arm64-v8a,x86_64
       - name: Show C++ cache use
         run: ccache --show-stats
+      - name: Save Gradle caches
+        if: ${{ github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
       - name: Save compiled C++
         if: ${{ github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -151,11 +164,16 @@ jobs:
           packages: platform-tools
       - run: pnpm exec expo prebuild --platform android --no-install
       # The fixture's generated Gradle files differ from the release app's.
-      - name: Set up Gradle caching
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # setup-gradle's basic provider hashes every Gradle file under node_modules, which takes over 30 seconds.
+      - name: Restore Gradle caches
+        id: gradle
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'app.json', 'app.config.js') }}
+          restore-keys: gradle-e2e-${{ runner.os }}-
       # Gradle's build cache does not cover the C++ libraries, which otherwise recompile on every run.
       - name: Restore compiled C++
         id: ccache
@@ -177,11 +195,27 @@ jobs:
             # Checkouts reset file times, and React Native uses precompiled headers.
             echo CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,pch_defines,time_macros
           } >> "$GITHUB_ENV"
-      - name: Build isolated fixture APK
-        working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --build-cache
+      - parallel:
+          - name: Build isolated fixture APK
+            working-directory: android
+            run: >-
+              ./gradlew assembleRelease --no-daemon --build-cache
+              '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC'
+              -PreactNativeArchitectures=x86_64
+          - name: Download the emulator image while Gradle builds
+            run: |
+              yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+                'system-images;android-36;google_apis;x86_64' emulator > /dev/null
       - name: Show C++ cache use
         run: ccache --show-stats
+      - name: Save Gradle caches
+        if: ${{ github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
       - name: Save compiled C++
         if: ${{ github.ref == 'refs/heads/main' && steps.ccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
