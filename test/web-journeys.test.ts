@@ -1,11 +1,109 @@
+import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { appendFileSync, readFileSync } from "node:fs";
+import { get } from "node:http";
+import type { Server } from "node:net";
+import { createProxyServer } from "portless";
 import { chromium, type Page } from "playwright-core";
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
-const { AGENTS_VERIFY_PORT: port, AGENTS_EVIDENCE: evidence } = process.env;
-const origin = `http://verify.agents.localhost:${Number(port)}`;
+const { AGENTS_VERIFY_RUN: run, AGENTS_EVIDENCE: evidence } = process.env;
+const host = "127.0.0.1";
+const hostname = "verify.agents.localhost";
+let origin: string;
+
+if (run) {
+  beforeAll(async () => {
+    const root = run;
+    const pid = process.pid;
+
+    const started = execFileSync("ps", ["-p", String(pid), "-o", "lstart="], {
+      encoding: "utf8",
+    }).trim();
+
+    if (!started) throw new Error("Cannot identify journey worker");
+
+    function record(port: number) {
+      appendFileSync(root + "/ports", JSON.stringify({ root, pid, started, port }) + "\n");
+    }
+
+    function listener(server: Server) {
+      const address = server.address();
+
+      if (!(address instanceof Object)) throw new Error("Missing TCP listener");
+      const { port } = address;
+      record(port);
+      expect(address.address).toBe(host);
+
+      const sockets = execFileSync(
+        "lsof",
+        ["-nP", "-a", "-p", String(pid), "-iTCP:" + port, "-sTCP:LISTEN", "-Fn"],
+        { encoding: "utf8" },
+      );
+
+      expect(sockets.split("\n")).toContain(`p${pid}`);
+      expect(sockets.split("\n")).toContain(`n${host}:${port}`);
+
+      return port;
+    }
+
+    record(0);
+    const { preview } = await import("vite");
+
+    const site = await preview({
+      configFile: false,
+      root,
+      envDir: false,
+      build: { outDir: "site" },
+      preview: { host, port: 0, strictPort: true, allowedHosts: [hostname] },
+    });
+
+    let proxy: Server | undefined;
+
+    const close = async () => {
+      if (proxy?.listening) proxy.close();
+      await site.close();
+    };
+
+    try {
+      const backend = listener(site.httpServer);
+
+      proxy = createProxyServer({
+        proxyPort: 0,
+        getRoutes: () => [{ hostname, port: backend, pid }],
+      });
+      proxy.listen(0, host);
+      await once(proxy, "listening");
+      const port = listener(proxy);
+      origin = `http://${hostname}:${port}`;
+
+      const request = get({
+        host,
+        port,
+        headers: { Host: `${hostname}:${port}` },
+        signal: AbortSignal.timeout(10000),
+      });
+
+      const [response] = await once(request, "response");
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["x-portless"]).toBeTruthy();
+      let html = "";
+      response.setEncoding("utf8");
+
+      for await (const chunk of response) html += chunk;
+      expect(html).toBe(readFileSync(root + "/site/index.html", "utf8"));
+      console.log("Verified", origin, "backend", backend, "worker", pid);
+
+      return close;
+    } catch (error) {
+      await close();
+      throw error;
+    }
+  });
+}
 
 function journey(name: string, drive: (page: Page) => Promise<void>) {
-  it.runIf(port)(name, async () => {
+  it.runIf(run)(name, async () => {
     if (!evidence) throw new Error("Missing evidence directory");
 
     const browser = await chromium.launch({
