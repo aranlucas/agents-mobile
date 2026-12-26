@@ -1,5 +1,4 @@
 import { useNavigation, type TabIconProps } from "@/runtime/navigation";
-import { useColorScheme } from "react-native";
 
 import { AGENT_ORDER, agentTitles, type AgentId } from "@/types";
 
@@ -18,18 +17,17 @@ const tabOptions = AGENT_ORDER.map((id) => ({
 
 export function AppTabs() {
   const { Tabs } = useNavigation();
-  const isDark = useColorScheme() === "dark";
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: isDark ? "#000" : "#fff",
-          borderTopColor: isDark ? "#222" : "#e5e5e5",
+          backgroundColor: "#fff",
+          borderTopColor: "#e5e5e5",
         },
-        tabBarActiveTintColor: isDark ? "#fff" : "#000",
-        tabBarInactiveTintColor: isDark ? "#666" : "#999",
+        tabBarActiveTintColor: "#000",
+        tabBarInactiveTintColor: "#999",
       }}
     >
       {tabOptions.map(({ id, title, tabBarIcon }) => (

@@ -5,7 +5,7 @@
     "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "agents",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "dev.agents.mobile",
       "infoPlist": {
@@ -30,10 +30,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "backgroundColor": "#ffffff"
         }
       ],
       "expo-asset",
