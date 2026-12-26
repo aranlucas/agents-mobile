@@ -563,6 +563,7 @@ const styles = StyleSheet.create({
 });
 
 const markdownStyle: NativeMarkdownStyle = {
+  textgroup: { maxWidth: "100%" },
   body: { color: "#111", fontSize: 14, lineHeight: 20 },
   table: { borderColor: "#d8d8d8" },
   thead: { backgroundColor: "#e4e4e4" },

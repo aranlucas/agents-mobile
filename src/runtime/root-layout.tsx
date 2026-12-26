@@ -7,7 +7,7 @@ import { NavigationProvider, type Navigation } from "./navigation";
 export type LayoutBindings = {
   providers: ProviderBindings;
   navigation: Navigation;
-  StatusBar: ComponentType<{ style: "auto" }>;
+  StatusBar: ComponentType<{ style: "dark" }>;
   wrap(component: ComponentType): ComponentType;
 };
 
@@ -19,7 +19,7 @@ export function createRootLayout(bindings: LayoutBindings, tokenCache?: TokenCac
       <AppProviders bindings={bindings.providers} tokenCache={tokenCache}>
         <NavigationProvider value={bindings.navigation}>
           <AppTabs />
-          <StatusBar style="auto" />
+          <StatusBar style="dark" />
         </NavigationProvider>
       </AppProviders>
     );
