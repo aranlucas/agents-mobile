@@ -2,8 +2,6 @@ import { Button, Text, View } from "react-native";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createSession, type Options, type Session } from "./session-client";
 
-export type { TokenCache } from "./session-client";
-
 type AuthState = ReturnType<typeof createSession> & {
   userId: string | null;
   isLoaded: boolean;

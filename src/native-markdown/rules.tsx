@@ -21,17 +21,12 @@ function codeBlockRule(styleKey: "code_block" | "fence"): RenderFunction {
     const flattenedStyle: TextStyle & ViewStyle = StyleSheet.flatten(styles[styleKey]) ?? {};
     const containerStyle = removeTextStyleProps(flattenedStyle);
     const textStyle = pickTextStyle(flattenedStyle);
-    const language = styleKey === "fence" ? sourceInfo(node).trim() : "";
+    const language = styleKey === "fence" ? (node.sourceInfo?.trim() ?? "") : "";
 
     return (
       <View key={node.key} style={containerStyle}>
         {language ? <Text style={styles.codeLanguage}>{language}</Text> : null}
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator
-          style={styles.codeScroller}
-        >
+        <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator>
           <Text selectable style={[inheritedStyles, textStyle]}>
             {trimTrailingNewline(node.content)}
           </Text>
@@ -68,25 +63,16 @@ const listItemRule: RenderFunction = (
     );
   }
 
-  const orderedList = list?.type === "ordered_list" ? list : undefined;
-
-  if (orderedList) {
-    const listItemNumber = Number(orderedList.attributes?.start ?? 1) + node.index;
-
-    return (
-      <View key={node.key} style={styles._VIEW_SAFE_list_item}>
-        <Text style={[inheritedTextStyle, styles.ordered_list_icon]}>
-          {listItemNumber}
-          {node.markup}
-        </Text>
-        <View style={styles._VIEW_SAFE_ordered_list_content}>{children}</View>
-      </View>
-    );
-  }
+  // markdown-it emits list items only inside a bullet or ordered list.
+  const listItemNumber = Number(list?.attributes.start ?? 1) + node.index;
 
   return (
     <View key={node.key} style={styles._VIEW_SAFE_list_item}>
-      {children}
+      <Text style={[inheritedTextStyle, styles.ordered_list_icon]}>
+        {listItemNumber}
+        {node.markup}
+      </Text>
+      <View style={styles._VIEW_SAFE_ordered_list_content}>{children}</View>
     </View>
   );
 };
@@ -97,27 +83,6 @@ function pickTextStyle(style: TextStyle & ViewStyle): TextStyle {
   return Object.fromEntries(
     Object.entries(style).filter(([property]) => textProperties.has(property)),
   );
-}
-
-function hasSourceInfo(node: ASTNode): node is ASTNode & { sourceInfo: string } {
-  return "sourceInfo" in node && typeof node.sourceInfo === "string";
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === "string";
-}
-
-function hasFontSize(value: unknown): value is { fontSize: number } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "fontSize" in value &&
-    typeof value.fontSize === "number"
-  );
-}
-
-function sourceInfo(node: ASTNode): string {
-  return hasSourceInfo(node) ? node.sourceInfo.trim() : "";
 }
 
 function trimTrailingNewline(content: string): string {
@@ -160,9 +125,9 @@ function tableCellStyle(
 }
 
 function cellAlignment(node: ASTNode): ViewStyle["alignItems"] {
-  const styleAttribute = node.attributes?.style;
+  const styleAttribute: string | undefined = node.attributes?.style;
 
-  if (!isString(styleAttribute)) return undefined;
+  if (!styleAttribute) return undefined;
   const alignment = /text-align:\s*(center|right)/u.exec(styleAttribute)?.[1];
 
   if (alignment === "center") return "center";
@@ -227,9 +192,7 @@ function lineWidthUnits(line: string): number {
 }
 
 function bodyFontSize(styles: Record<string, TextStyle & ViewStyle>): number {
-  const body = styles.body;
-
-  return hasFontSize(body) ? body.fontSize : DEFAULT_BODY_FONT_SIZE;
+  return styles.body?.fontSize ?? DEFAULT_BODY_FONT_SIZE;
 }
 
 function isLastTableRow(node: ASTNode, parentNodes: ASTNode[]): boolean {

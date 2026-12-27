@@ -9,7 +9,6 @@ type RunWithCurrentTokenOptions<TResult> = {
   copilotkit: CopilotKitHeaderTransport;
   getToken: () => Promise<string | null>;
   shoppingToken?: string;
-  userId: string | null | undefined;
   run: () => Promise<TResult>;
 };
 
@@ -17,11 +16,10 @@ type RunWithCurrentTokenOptions<TResult> = {
 export async function runWithCurrentToken<TResult>({
   copilotkit,
   getToken,
-  userId,
   shoppingToken,
   run,
 }: RunWithCurrentTokenOptions<TResult>): Promise<TResult> {
-  const token = userId ? await getToken() : null;
+  const token = await getToken();
 
   copilotkit.setHeaders({
     ...copilotkit.headers,

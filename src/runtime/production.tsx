@@ -3,7 +3,6 @@ import { StatusBar } from "expo-status-bar";
 import { Redirect, Tabs } from "expo-router";
 import { getCopilotKitRuntimeUrl } from "@/utils/agent-config";
 import { Sentry } from "@/utils/sentry";
-import { agentIcons } from "./agent-icons";
 import type { LayoutBindings } from "./root-layout";
 import { AuthRequest, CodeChallengeMethod } from "expo-auth-session";
 import { AuthProvider } from "@/shared-auth";
@@ -26,11 +25,7 @@ export const productionBindings: LayoutBindings = {
       Constants.expoConfig?.extra?.authClientId ?? process.env.EXPO_PUBLIC_AUTH_CLIENT_ID ?? "",
     runtimeUrl: getCopilotKitRuntimeUrl(),
   },
-  navigation: {
-    Tabs,
-    Redirect,
-    icons: agentIcons,
-  },
+  navigation: { Tabs, Redirect },
   StatusBar,
   wrap: Sentry.wrap,
 };

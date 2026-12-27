@@ -6,7 +6,6 @@ import type { ThreadStore } from "@/utils/thread-store";
 
 export type Session = {
   shoppingToken?: string;
-  userId: string | null | undefined;
   getToken: () => Promise<string | null>;
 };
 

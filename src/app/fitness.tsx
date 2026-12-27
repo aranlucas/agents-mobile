@@ -20,5 +20,5 @@ const FITNESS_CONFIG = {
 };
 
 export default function FitnessScreen() {
-  return <AgentScreen<FitnessState> config={FITNESS_CONFIG} initialState={{}} />;
+  return <AgentScreen<FitnessState> config={FITNESS_CONFIG} />;
 }

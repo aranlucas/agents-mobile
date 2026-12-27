@@ -1,10 +1,10 @@
+import { agentIcons } from "@/runtime/agent-icons";
 import { useNavigation, type TabIconProps } from "@/runtime/navigation";
 
 import { AGENT_ORDER, agentTitles, type AgentId } from "@/types";
 
 function AgentIcon({ agentId, color, size }: TabIconProps & { agentId: AgentId }) {
-  const { icons } = useNavigation();
-  const Icon = icons[agentId];
+  const Icon = agentIcons[agentId];
 
   return <Icon color={String(color)} size={size} />;
 }

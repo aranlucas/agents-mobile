@@ -1,47 +1,13 @@
-export type AgentRuntimeConfig = {
-  copilotKitRuntimeUrl?: string;
-};
-
-const COPILOTKIT_RUNTIME_ENV_KEY = "EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL";
-
-function stripTrailingSlash(value: string) {
-  return value.replace(/\/+$/, "");
-}
-
-function normalizeLocalhostForPlatform(value: string, os: string) {
-  if (os !== "android") return value;
-
-  return value.replace(/^http:\/\/(localhost|127\.0\.0\.1)(?::|\/|$)/, (match, _host) =>
-    match.replace(_host, "10.0.2.2"),
-  );
-}
-
-function nonEmpty(value: string | undefined) {
-  // oxlint-disable-next-line typescript/prefer-nullish-coalescing
-  return value?.trim() || undefined;
-}
-
-function envOrConfig(
-  env: Record<string, string | undefined>,
-  envKey: string,
-  configValue: string | undefined,
-) {
-  return envKey in env ? nonEmpty(env[envKey]) : nonEmpty(configValue);
-}
-
 /**
- * Returns the CopilotKit runtime base URL (e.g. https://example.com/api/copilotkit)
- * with the Android localhost rewrite applied, or undefined if not configured.
- * Use this as the `runtimeUrl` for `CopilotKitProvider`.
+ * Returns the CopilotKit runtime base URL (e.g. https://example.com/api/copilotkit) without
+ * surrounding whitespace or trailing slashes, or undefined if not configured. app.config.js
+ * resolves EXPO_PUBLIC_COPILOTKIT_RUNTIME_URL into `extra`, which is the value passed here.
+ * Use the result as the `runtimeUrl` for `CopilotKitProvider`.
  */
-export function getCopilotKitRuntimeBaseUrl(
-  config: AgentRuntimeConfig,
-  os: string,
-  env: Record<string, string | undefined> = process.env,
-): string | undefined {
-  const url = envOrConfig(env, COPILOTKIT_RUNTIME_ENV_KEY, config.copilotKitRuntimeUrl);
+export function getCopilotKitRuntimeBaseUrl(configured: string | undefined): string | undefined {
+  const url = configured?.trim().replace(/\/+$/, "");
 
   if (!url) return undefined;
 
-  return normalizeLocalhostForPlatform(stripTrailingSlash(url), os);
+  return url;
 }

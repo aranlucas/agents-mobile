@@ -6,9 +6,6 @@
     "node": true,
     "es2026": true
   },
-  "globals": {
-    "__DEV__": "readonly"
-  },
   "settings": {
     "react": {
       "version": "19.3.0"
@@ -83,21 +80,7 @@
     "anti-slop/require-readable-spacing": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error"
   },
-  "ignorePatterns": [
-    "**/coverage/**",
-    ".claude/**",
-    ".agents/**",
-    ".expo/**",
-    ".agent/**",
-    ".codex/**",
-    ".continue/**",
-    ".cursor/**",
-    ".gemini/**",
-    ".opencode/**",
-    ".pi/**",
-    ".roo/**",
-    ".windsurf/**"
-  ],
+  "ignorePatterns": [".claude/**", ".agents/**", ".expo/**"],
   "jsPlugins": [
     {
       "name": "anti-slop",

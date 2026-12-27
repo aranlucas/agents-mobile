@@ -2,7 +2,6 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Tabs, Redirect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { agentIcons } from "../src/runtime/agent-icons";
 import {
   AppRuntimeProvider,
   ConversationProvider,
@@ -144,7 +143,6 @@ function RuntimeProvider({ children }: { children: ReactNode }) {
     <AppRuntimeProvider
       value={{
         session: {
-          userId: "ci-fixture",
           getToken: async () => {
             attempts.current += 1;
 
@@ -171,11 +169,7 @@ export const productionBindings: LayoutBindings = {
     clientId: "",
     runtimeUrl: "",
   },
-  navigation: {
-    Tabs,
-    Redirect,
-    icons: agentIcons,
-  },
+  navigation: { Tabs, Redirect },
   StatusBar,
   wrap: (component) => component,
 };

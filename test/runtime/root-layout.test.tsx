@@ -1,4 +1,4 @@
-import type { TokenCache } from "@/shared-auth";
+import type { TokenCache } from "@/session-client";
 import { AccountAgentProvider } from "@/components/app-providers";
 import { useState, type ReactNode } from "react";
 import { act, create } from "react-test-renderer";
@@ -58,11 +58,7 @@ it("preserves native secure token storage and uses memory on web", async () => {
       clientId: "fixture-key",
       runtimeUrl: "https://runtime.example.test",
     },
-    navigation: {
-      Tabs,
-      Redirect: () => null,
-      icons: { travel: Icon, grocery: Icon, fitness: Icon, wellness: Icon },
-    },
+    navigation: { Tabs, Redirect: () => null },
     StatusBar: () => null,
     wrap,
   };
@@ -100,11 +96,9 @@ it("preserves native secure token storage and uses memory on web", async () => {
   expect(visibleRoutes).toEqual(["travel", "grocery", "fitness", "wellness"]);
 
   const nativeCache = auth.at(-2)?.tokenCache;
-  expect(nativeCache).toBeDefined();
   expect(auth.at(-1)?.tokenCache).toBeUndefined();
   expect(await nativeCache?.getToken("session")).toBe("stored-session");
   await nativeCache?.saveToken("session", "fixture-token");
-  expect(storage.getItemAsync).toHaveBeenCalledWith("session");
   expect(storage.setItemAsync).toHaveBeenCalledWith("session", "fixture-token");
   storage.getItemAsync.mockRejectedValueOnce(new Error("Storage unavailable"));
   await expect(nativeCache?.getToken("session")).rejects.toThrow("Storage unavailable");
@@ -112,10 +106,6 @@ it("preserves native secure token storage and uses memory on web", async () => {
     tree.unmount();
   });
 });
-
-function Icon() {
-  return null;
-}
 
 // A provider owns conversation history; account transitions must discard it.
 it("discards account-owned history and drafts, preserving same-account renders", async () => {

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { ScreenSafeArea } from "@/components/screen-safe-area";
+import { TopInsetHandled } from "@/components/top-inset";
 import type { Threads } from "@/runtime/use-threads";
 import { agentTitles, type AgentId } from "@/types";
 import { activityLabel, groupThreads, threadLabel } from "@/utils/thread-history";
@@ -31,9 +32,11 @@ export function ChatHistory({ visible, onClose, ...props }: Props) {
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <ScreenSafeArea style={styles.container}>
-        <HistoryContent {...props} onClose={onClose} />
-      </ScreenSafeArea>
+      <TopInsetHandled value={false}>
+        <ScreenSafeArea style={styles.container}>
+          <HistoryContent {...props} onClose={onClose} />
+        </ScreenSafeArea>
+      </TopInsetHandled>
     </Modal>
   );
 }

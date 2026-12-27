@@ -41,7 +41,7 @@ export function SdkConversationProvider({
   const localId = `${agentId}:${threadId}${discovered ? "" : ":connecting"}`;
   const { agent, isReady } = useAgent({ agentId: localId, runtimeAgentId: agentId, threadId });
   const renderToolCall = useRenderToolCall();
-  const { userId, getToken } = useAppRuntime().session;
+  const { getToken } = useAppRuntime().session;
   const running = useState(false);
 
   const [restoring, setRestoring] = useState<ConversationValue["restoring"]>(
@@ -59,7 +59,6 @@ export function SdkConversationProvider({
     runWithCurrentToken({
       copilotkit,
       getToken,
-      userId,
       // Headers are shared by every tab, so keep the token another tab's run may be using.
       shoppingToken: copilotkit.headers["X-Kroger-Access-Token"],
       run: () => restoreThread(copilotkit, agent),

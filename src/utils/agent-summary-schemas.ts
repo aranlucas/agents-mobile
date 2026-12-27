@@ -23,8 +23,6 @@ export const grocerySummarySchema = z.object({
 });
 
 export const fitnessSummarySchema = z.object({
-  fitness_data_connected: flag,
-  activity_source: text,
   activities: z
     .array(z.object({ id: z.string(), name: z.string() }))
     .optional()

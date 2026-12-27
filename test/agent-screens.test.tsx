@@ -5,10 +5,14 @@ import {
   type AppRuntime,
   type Conversation,
 } from "@/runtime/app-runtime";
+import { ScreenSafeArea } from "@/components/screen-safe-area";
+import { ScreenSafeArea as WebSafeArea } from "@/components/screen-safe-area.web";
+import { TopInsetHandled } from "@/components/top-inset";
 import { Pressable, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render } from "./render";
 
 const stop = vi.fn();
 
@@ -26,9 +30,10 @@ function TestClient({ children }: { children: React.ReactNode }) {
 
 let fitnessStreaming = false;
 let currentState: Conversation["state"] = {};
+let currentHeaders: Conversation["headers"] = { "x-client-version": "1" };
 
 const runtime: AppRuntime = {
-  session: { getToken, userId: "user-123" },
+  session: { getToken },
   threads: { list: async () => [], remove: async () => undefined },
   ConversationProvider: ({ agentId, children }) => (
     <ConversationProvider
@@ -40,7 +45,7 @@ const runtime: AppRuntime = {
           messages: [],
           state: currentState,
           run: runAgent,
-          headers: { "x-client-version": "1" },
+          headers: currentHeaders,
           setHeaders,
         },
         renderToolCall: () => null,
@@ -62,10 +67,19 @@ function accountScreen(userId: string | null, children?: React.ReactNode) {
       runtimeUrl="https://example.test"
       useSingleEndpoint={false}
     >
-      <AppRuntimeProvider value={{ ...runtime, session: { getToken, userId } }}>
+      <AppRuntimeProvider value={{ ...runtime, session: { getToken } }}>
         {children}
       </AppRuntimeProvider>
     </AccountAgentProvider>
+  );
+}
+
+function insets(handled: boolean) {
+  return (
+    <TopInsetHandled value={handled}>
+      <ScreenSafeArea>{null}</ScreenSafeArea>
+      <WebSafeArea>{null}</WebSafeArea>
+    </TopInsetHandled>
   );
 }
 
@@ -74,19 +88,19 @@ function sendButton(tree: ReactTestRenderer) {
   return tree.root.findAllByType(Pressable).at(-1)!;
 }
 
-async function render(element: React.ReactElement) {
-  let tree: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<AppRuntimeProvider value={runtime}>{element}</AppRuntimeProvider>);
-  });
+function inRuntime(element: React.ReactElement) {
+  return <AppRuntimeProvider value={runtime}>{element}</AppRuntimeProvider>;
+}
 
-  return tree!;
+function renderScreen(element: React.ReactElement) {
+  return render(inRuntime(element));
 }
 
 describe("mobile real feature surface", () => {
   beforeEach(() => {
     fitnessStreaming = false;
     currentState = {};
+    currentHeaders = { "x-client-version": "1" };
     stop.mockClear();
     addMessage.mockClear();
     getToken.mockReset().mockResolvedValue("session-jwt");
@@ -98,12 +112,12 @@ describe("mobile real feature surface", () => {
     const { default: Fitness } = await import("@/app/fitness");
     const { default: Grocery } = await import("@/app/grocery");
     fitnessStreaming = true;
-    const tree = await render(<Fitness />);
+    const tree = await renderScreen(<Fitness />);
     const input = () => tree.root.findByType(TextInput).props;
 
     const show = async (screen: React.ReactElement) => {
       await act(async () => {
-        tree.update(<AppRuntimeProvider value={runtime}>{screen}</AppRuntimeProvider>);
+        tree.update(inRuntime(screen));
       });
     };
 
@@ -140,17 +154,11 @@ describe("mobile real feature surface", () => {
     expect(input().value).toBe("Apples");
     await show(<Fitness />);
     expect(input().value).toBe("");
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("clears real agent drafts on sign-out and keeps them across same-account renders", async () => {
     const { default: Travel } = await import("@/app/travel");
-    let tree!: ReactTestRenderer;
-    await act(async () => {
-      tree = create(accountScreen("first", <Travel />));
-    });
+    const tree = await render(accountScreen("first", <Travel />));
     const input = () => tree.root.findByType(TextInput).props;
     await act(async () => {
       input().onChangeText("Unsent trip");
@@ -174,20 +182,31 @@ describe("mobile real feature surface", () => {
     });
     expect(input().value).toBe("");
     expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  it("keeps the shared Kroger header when a non-shopping agent sends during a shopping reply", async () => {
+    currentHeaders = { "x-client-version": "1", "X-Kroger-Access-Token": "kroger-live" };
+    const { default: Travel } = await import("@/app/travel");
+    const tree = await renderScreen(<Travel />);
+    const input = tree.root.findByType(TextInput);
     await act(async () => {
-      tree.unmount();
+      input.props.onChangeText("Plan a trip");
+    });
+    await act(async () => {
+      await input.props.onSubmitEditing();
+    });
+    expect(setHeaders).toHaveBeenCalledExactlyOnceWith({
+      "x-client-version": "1",
+      "X-Kroger-Access-Token": "kroger-live",
+      Authorization: "Bearer session-jwt",
     });
   });
 
   it("reserves submission while auth is pending and preserves a newer draft", async () => {
-    let resolve!: (token: string) => void;
-    getToken.mockReturnValueOnce(
-      new Promise((done) => {
-        resolve = done;
-      }),
-    );
+    const { promise, resolve } = Promise.withResolvers<string>();
+    getToken.mockReturnValueOnce(promise);
     const { default: Screen } = await import("@/app/travel");
-    const tree = await render(<Screen />);
+    const tree = await renderScreen(<Screen />);
     const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("First message");
@@ -212,20 +231,17 @@ describe("mobile real feature surface", () => {
     );
     expect(runAgent).toHaveBeenCalledOnce();
     expect(input.props.value).toBe("Next draft");
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("does not dispatch a send after its screen unmounts during auth refresh", async () => {
-    let resolve!: (token: string) => void;
-    getToken.mockReturnValueOnce(
-      new Promise((done) => {
-        resolve = done;
-      }),
-    );
+    const { promise, resolve } = Promise.withResolvers<string>();
+    getToken.mockReturnValueOnce(promise);
     const { default: Screen } = await import("@/app/travel");
-    const tree = await render(<Screen />);
+    // Managed by hand: the test unmounts it mid-send.
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(inRuntime(<Screen />));
+    });
     const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Do not send after leaving");
@@ -249,7 +265,7 @@ describe("mobile real feature surface", () => {
   it("keeps an unsent draft and displays recovery when shared auth returns no token", async () => {
     getToken.mockResolvedValueOnce(null);
     const { default: Screen } = await import("@/app/travel");
-    const tree = await render(<Screen />);
+    const tree = await renderScreen(<Screen />);
     const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Keep this draft");
@@ -261,15 +277,12 @@ describe("mobile real feature surface", () => {
     expect(addMessage).not.toHaveBeenCalled();
     expect(runAgent).not.toHaveBeenCalled();
     expect(JSON.stringify(tree.toJSON())).toContain("Sign in to send your message");
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("keeps an unsent draft and displays recovery when token refresh rejects", async () => {
     getToken.mockRejectedValueOnce(new Error("Offline"));
     const { default: Screen } = await import("@/app/travel");
-    const tree = await render(<Screen />);
+    const tree = await renderScreen(<Screen />);
     const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("Keep this draft");
@@ -288,15 +301,12 @@ describe("mobile real feature surface", () => {
     expect(addMessage).toHaveBeenCalledOnce();
     expect(runAgent).toHaveBeenCalledOnce();
     expect(JSON.stringify(tree.toJSON())).not.toContain("Your message was not sent.");
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("shows an uncertain run outcome without re-adding or replaying the message", async () => {
     runAgent.mockRejectedValueOnce(new Error("Connection dropped"));
     const { default: Screen } = await import("@/app/travel");
-    const tree = await render(<Screen />);
+    const tree = await renderScreen(<Screen />);
     const input = tree.root.findByType(TextInput);
     await act(async () => {
       input.props.onChangeText("A single request");
@@ -313,17 +323,14 @@ describe("mobile real feature surface", () => {
     });
     expect(addMessage).toHaveBeenCalledOnce();
     expect(runAgent).toHaveBeenCalledOnce();
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("insets travel and fitness agent chrome below the status bar", async () => {
     const { default: TravelScreen } = await import("@/app/travel");
     const { default: FitnessScreen } = await import("@/app/fitness");
 
-    const travel = await render(<TravelScreen />);
-    const fitness = await render(<FitnessScreen />);
+    const travel = await renderScreen(<TravelScreen />);
+    const fitness = await renderScreen(<FitnessScreen />);
 
     const travelSafe = travel.root.findAllByType(SafeAreaView);
     expect(travelSafe).toHaveLength(1);
@@ -332,11 +339,19 @@ describe("mobile real feature surface", () => {
     expect(fitness.root.findAllByType(SafeAreaView).map((node) => node.props.edges)).toEqual([
       ["top"],
     ]);
+  });
 
+  it("does not repeat the status bar inset below a row that already clears it", async () => {
+    const tree = await renderScreen(insets(true));
+    expect(tree.root.findByType(SafeAreaView).props.edges).toEqual([]);
+    expect(tree.root.findByType("div").props.style.paddingTop).toBe(0);
     await act(async () => {
-      travel.unmount();
-      fitness.unmount();
+      tree.update(inRuntime(insets(false)));
     });
+    expect(tree.root.findByType(SafeAreaView).props.edges).toEqual(["top"]);
+    expect(tree.root.findByType("div").props.style.paddingTop).toBe(
+      "env(safe-area-inset-top, 0px)",
+    );
   });
 
   it("renders the wellness agent’s coordinated plans", async () => {
@@ -347,15 +362,11 @@ describe("mobile real feature surface", () => {
     };
 
     const { default: WellnessScreen } = await import("@/app/wellness");
-    const tree = await render(<WellnessScreen />);
+    const tree = await renderScreen(<WellnessScreen />);
     const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
 
     expect(labels).toEqual(
       expect.arrayContaining(["An active week", "Prepare lunches", "Walk after dinner"]),
     );
-
-    await act(async () => {
-      tree.unmount();
-    });
   });
 });

@@ -1,9 +1,12 @@
 import { View } from "react-native";
-import type { ScreenSafeAreaProps } from "./screen-safe-area";
+import { useContext } from "react";
+import { TopInsetHandled, type ScreenSafeAreaProps } from "./top-inset";
 
 // Router 58 disables safe-area measurements on web. CSS keeps the inset
 // correct during server rendering and hydration, without another provider.
 export function ScreenSafeArea({ children, style }: ScreenSafeAreaProps) {
+  const handled = useContext(TopInsetHandled);
+
   return (
     <View style={style}>
       <div
@@ -12,7 +15,7 @@ export function ScreenSafeArea({ children, style }: ScreenSafeAreaProps) {
           flexDirection: "column",
           flex: 1,
           minHeight: 0,
-          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingTop: handled ? 0 : "env(safe-area-inset-top, 0px)",
         }}
       >
         {children}

@@ -23,6 +23,8 @@ function fenceClose(line: string, fence: FenceState): boolean {
   return marker[0] === fence.character && marker.length >= fence.length;
 }
 
+const ORDERED_ITEM = /^ {0,3}\d{1,9}[.)](?:[\t ]|$)/u;
+
 function isBlank(line: string): boolean {
   return /^[\t ]*$/u.test(line);
 }
@@ -32,8 +34,8 @@ function isBlank(line: string): boolean {
  * isolation matches rendering the whole document. Splits happen only at blank
  * lines that sit outside fenced code blocks and are followed by an unindented
  * line, so fences with interior blank lines and indented list/paragraph
- * continuations stay in one block. Ordered lists may split between items; the
- * renderer preserves numbering via the list's `start` attribute.
+ * continuations stay in one block. An ordered list also stays in one block, because
+ * numbering comes from the item's position in its list and a split list would restart at 1.
  */
 export function splitMarkdownBlocks(markdown: string): string[] {
   const lines = markdown.replaceAll(/\r\n?/gu, "\n").split("\n");
@@ -64,7 +66,10 @@ export function splitMarkdownBlocks(markdown: string): string[] {
     const startsUnindented = !/^[\t ]/u.test(line);
 
     if (pendingBlank.length > 0) {
-      if (startsUnindented) commit();
+      const continuesOrderedList =
+        ORDERED_ITEM.test(line) && current[0] !== undefined && ORDERED_ITEM.test(current[0]);
+
+      if (startsUnindented && !continuesOrderedList) commit();
       else {
         current.push(...pendingBlank);
         pendingBlank = [];
