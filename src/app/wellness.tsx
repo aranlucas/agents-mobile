@@ -21,5 +21,5 @@ const WELLNESS_CONFIG = {
 };
 
 export default function WellnessScreen() {
-  return <AgentScreen<WellnessState> config={WELLNESS_CONFIG} initialState={{}} />;
+  return <AgentScreen<WellnessState> config={WELLNESS_CONFIG} />;
 }

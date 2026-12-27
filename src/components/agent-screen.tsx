@@ -26,7 +26,7 @@ import {
 } from "@/runtime/app-runtime";
 import { useThreads, type Threads } from "@/runtime/use-threads";
 import type { ToolCall, useAgent } from "@copilotkit/react-native/headless";
-import { NativeMarkdown, type NativeMarkdownStyle } from "@/native-markdown";
+import { NativeMarkdown } from "@/native-markdown";
 import type { FitnessState, GroceryState, TripState, WellnessState } from "@/types";
 import type { AgentId } from "@/types";
 import { runWithCurrentToken, SignedOutError } from "@/utils/copilotkit-auth";
@@ -45,7 +45,6 @@ type AgentScreenConfig<TState extends AgentState> = {
 
 type Props<TState extends AgentState> = {
   config: AgentScreenConfig<TState>;
-  initialState: TState;
   /** Tools the agent can call. Mounted once per live conversation. */
   tools?: ReactNode;
 };
@@ -115,7 +114,7 @@ async function sendMessage({
   agent,
   agentId,
   content,
-  session: { getToken, userId, shoppingToken },
+  session: { getToken, shoppingToken },
   isMounted,
   onAdded,
 }: {
@@ -138,8 +137,12 @@ async function sendMessage({
 
         return token;
       },
-      userId,
-      shoppingToken: agentId === "grocery" || agentId === "wellness" ? shoppingToken : undefined,
+      // Headers are shared by every tab. Only shopping agents set the Kroger token, and the
+      // others keep it so an overlapping grocery or wellness reply can still make follow-up runs.
+      shoppingToken:
+        agentId === "grocery" || agentId === "wellness"
+          ? shoppingToken
+          : agent.headers["X-Kroger-Access-Token"],
       run: () => {
         if (!isMounted()) return Promise.resolve();
 
@@ -223,7 +226,6 @@ function BackgroundReply({ deleted, onSettled }: { deleted: boolean; onSettled: 
 
 function AgentScreenContent<TState extends AgentState>({
   config,
-  initialState,
   threads,
   deleteError,
   onShowHistory,
@@ -254,7 +256,7 @@ function AgentScreenContent<TState extends AgentState>({
   const { conversation, renderToolCall, retryConnection, restoring, retryRestore } =
     useConversation();
 
-  const { getToken, userId, shoppingToken } = session;
+  const { getToken, shoppingToken } = session;
 
   const messages = (conversation?.messages ?? []).flatMap(toDisplayItems);
   // Once a running reply starts to replay, there is something to show and to stop.
@@ -267,8 +269,7 @@ function AgentScreenContent<TState extends AgentState>({
   const replayingAlone =
     restoring === "pending" && !messages.some((item) => "role" in item && item.role === "user");
 
-  const parsedState = config.summarySchema.safeParse(conversation?.state ?? initialState);
-  const state = parsedState.success ? parsedState.data : initialState;
+  const parsedState = config.summarySchema.safeParse(conversation?.state);
   const isLoading = agent?.isRunning ?? false;
 
   const onSend = useCallback(async () => {
@@ -284,7 +285,7 @@ function AgentScreenContent<TState extends AgentState>({
       agent,
       agentId,
       content,
-      session: { getToken, userId, shoppingToken },
+      session: { getToken, shoppingToken },
       isMounted: () => mounted.current,
       // Do not erase a newer draft typed while authentication was pending.
       onAdded: () =>
@@ -297,9 +298,9 @@ function AgentScreenContent<TState extends AgentState>({
 
     submitting.current = false;
     setIsSubmitting(false);
-  }, [input, isLoading, restoring, agent, getToken, userId, shoppingToken, agentId, setDrafts]);
+  }, [input, isLoading, restoring, agent, getToken, shoppingToken, agentId, setDrafts]);
 
-  const summary = config.renderSummary(state);
+  const summary = parsedState.success ? config.renderSummary(parsedState.data) : null;
 
   const buttonDisabled = agent
     ? !isLoading && (!input.trim() || isSubmitting || restoring !== undefined)
@@ -414,10 +415,7 @@ function AgentScreenContent<TState extends AgentState>({
                       {m.content}
                     </Text>
                   ) : (
-                    <NativeMarkdown
-                      isStreaming={isLoading && index === messages.length - 1}
-                      style={markdownStyle}
-                    >
+                    <NativeMarkdown isStreaming={isLoading && index === messages.length - 1}>
                       {m.content}
                     </NativeMarkdown>
                   )}
@@ -561,14 +559,3 @@ const styles = StyleSheet.create({
   fieldLabel: { color: "#54595f", fontSize: 13, fontWeight: "600" },
   fieldValue: { color: "#111", fontSize: 15, lineHeight: 20 },
 });
-
-const markdownStyle: NativeMarkdownStyle = {
-  textgroup: { maxWidth: "100%" },
-  body: { color: "#111", fontSize: 14, lineHeight: 20 },
-  table: { borderColor: "#d8d8d8" },
-  thead: { backgroundColor: "#e4e4e4" },
-  tr: { borderColor: "#d8d8d8" },
-  code_inline: { backgroundColor: "#e4e4e4", borderColor: "#d8d8d8" },
-  code_block: { backgroundColor: "#e4e4e4", borderColor: "#d8d8d8" },
-  fence: { backgroundColor: "#e4e4e4", borderColor: "#d8d8d8" },
-};

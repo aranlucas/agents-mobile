@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Button, View, Text, ActivityIndicator } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/shared-auth";
 import { CopilotKitProvider, useCopilotKit } from "@copilotkit/react-native/headless";
 import type { ComponentProps, ReactNode } from "react";
+import { ScreenSafeArea } from "@/components/screen-safe-area";
+import { TopInsetHandled } from "@/components/top-inset";
 import { AccountAgentProvider } from "@/components/app-providers";
 import { createThreadStore } from "@/utils/thread-store";
 import { AppRuntimeProvider } from "./app-runtime";
@@ -11,13 +12,13 @@ import { SdkConversationProvider, SdkProductTool } from "./sdk-runtime";
 import type { LayoutBindings } from "./root-layout";
 
 export function RuntimeProvider({ children }: { children: ReactNode }) {
-  const { userId, getToken, shoppingToken } = useAuth();
+  const { getToken, shoppingToken } = useAuth();
   const { copilotkit } = useCopilotKit();
 
   return (
     <AppRuntimeProvider
       value={{
-        session: { userId, getToken, shoppingToken },
+        session: { getToken, shoppingToken },
         threads: createThreadStore({ runtimeUrl: copilotkit.runtimeUrl ?? "", getToken }),
         ConversationProvider: SdkConversationProvider,
         ProductTool: SdkProductTool,
@@ -58,7 +59,7 @@ export function SessionAgentProvider({
 
   return (
     <>
-      <SafeAreaView edges={["top"]}>
+      <ScreenSafeArea>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Button
             title={shoppingToken ? "Kroger authorized" : "Connect Kroger"}
@@ -68,10 +69,12 @@ export function SessionAgentProvider({
           <Button title="Sign out" disabled={busy} onPress={() => perform(signOut)} />
         </View>
         {error ? <Text>{error}</Text> : null}
-      </SafeAreaView>
-      <AccountAgentProvider userId={userId} Provider={CopilotKitProvider} {...props}>
-        {children}
-      </AccountAgentProvider>
+      </ScreenSafeArea>
+      <TopInsetHandled value>
+        <AccountAgentProvider userId={userId} Provider={CopilotKitProvider} {...props}>
+          {children}
+        </AccountAgentProvider>
+      </TopInsetHandled>
     </>
   );
 }

@@ -35,7 +35,11 @@ function runtimeInfo() {
 
 /** The open conversation's private agent. */
 function openAgent(client: ReturnType<typeof useCopilotKit>["copilotkit"]) {
-  return Object.values(client.agents).find((agent) => agent.agentId?.startsWith("grocery:"));
+  const agent = Object.values(client.agents).find((each) => each.agentId?.startsWith("grocery:"));
+
+  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
+
+  return agent;
 }
 
 async function renderGrocery(discover = async () => runtimeInfo()) {
@@ -62,7 +66,7 @@ async function renderGrocery(discover = async () => runtimeInfo()) {
   }
 
   const runtime: AppRuntime = {
-    session: { userId: "fixture-user", getToken: async () => "fixture-token" },
+    session: { getToken: async () => "fixture-token" },
     threads: { list: async () => [], remove: async () => undefined },
     ConversationProvider: SdkConversationProvider,
     ProductTool: SdkProductTool,
@@ -146,7 +150,7 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
   });
   const agent = openAgent(client);
   expect(dispatch).toHaveBeenCalledExactlyOnceWith({ agent });
-  expect(agent?.messages).toMatchObject([{ role: "user", content: "Find milk" }]);
+  expect(agent.messages).toMatchObject([{ role: "user", content: "Find milk" }]);
   expect(input.props.value).toBe("");
   expect(tree.root.findAllByProps({ accessibilityRole: "alert" })).toHaveLength(0);
   expect(requests.mock.calls.map(([url]) => new URL(new Request(url).url).pathname)).toEqual([
@@ -160,8 +164,6 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
 it("shows the first update immediately and coalesces bursts without dropping the last update", async () => {
   const { client, tree } = await renderGrocery();
   const agent = openAgent(client);
-
-  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
 
   const show = (content: string) =>
     agent.setMessages([{ role: "assistant", id: "reply", content }]);
@@ -183,17 +185,11 @@ it("shows the first update immediately and coalesces bursts without dropping the
 });
 
 it("uses the installed SDK for discovery, live conversation updates, authenticated dispatch, and product rendering", async () => {
-  const { client, tree, requests } = await renderGrocery();
-  await act(async () => {
-    await vi.waitFor(() => expect(openAgent(client)).toBeDefined());
-  });
-  expect(requests).toHaveBeenCalled();
+  const { client, tree } = await renderGrocery();
   const agent = openAgent(client);
   expect(
-    client.getTool({ toolName: "show_product_results", agentId: agent?.agentId }),
-  ).toMatchObject({ agentId: agent?.agentId, handler: expect.any(Function) });
-
-  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
+    client.getTool({ toolName: "show_product_results", agentId: agent.agentId }),
+  ).toMatchObject({ agentId: agent.agentId, handler: expect.any(Function) });
 
   const reply = {
     id: "assistant",
@@ -243,8 +239,6 @@ it("uses the installed SDK for discovery, live conversation updates, authenticat
 it("gives compiled screens a new message list when the SDK adds to its own in place", async () => {
   const { client, tree } = await renderGrocery();
   const agent = openAgent(client);
-
-  if (!agent) throw new Error("SDK discovery did not provide the grocery agent");
 
   const adapt = () => adaptConversation(agent, client, [false, () => undefined]).messages;
   const before = adapt();

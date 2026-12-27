@@ -164,7 +164,7 @@ function app(userId: string) {
     >
       <AppRuntimeProvider
         value={{
-          session: { userId, getToken },
+          session: { getToken },
           threads: createThreadStore({ runtimeUrl: GATEWAY, getToken }),
           ConversationProvider: SdkConversationProvider,
           ProductTool: SdkProductTool,

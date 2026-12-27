@@ -16,21 +16,11 @@ updates:
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: weekly-dependencies
-    schedule:
-      interval: weekly
-      day: thursday
-      time: "06:00"
-      timezone: America/Los_Angeles
 
   - package-ecosystem: npm
     directory: /
     patterns: ["*"]
     multi-ecosystem-group: weekly-dependencies
-    schedule:
-      interval: weekly
-      day: thursday
-      time: "06:00"
-      timezone: America/Los_Angeles
     # Versions below are pinned by the Expo SDK; `pnpm check` rejects
     # incompatible bumps with `expo install --check`. Upgrade with the SDK via
     # `pnpm exec expo install expo@<sdk> --fix`.

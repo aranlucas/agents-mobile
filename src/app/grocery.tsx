@@ -23,10 +23,6 @@ const GROCERY_CONFIG = {
 
 export default function GroceryScreen() {
   return (
-    <AgentScreen<GroceryState>
-      config={GROCERY_CONFIG}
-      initialState={{}}
-      tools={<GroceryProductResultsTool />}
-    />
+    <AgentScreen<GroceryState> config={GROCERY_CONFIG} tools={<GroceryProductResultsTool />} />
   );
 }

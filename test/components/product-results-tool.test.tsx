@@ -1,21 +1,12 @@
 import { Image, Text } from "react-native";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { ProductResultsCard } from "@/components/product-results-tool";
+import { render } from "../render";
 
 Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", {
   configurable: true,
   value: true,
 });
-
-async function render(element: React.ReactElement) {
-  let tree: ReactTestRenderer;
-  await act(async () => {
-    tree = create(element);
-  });
-
-  return tree!;
-}
 
 describe("native product results frontend tool", () => {
   it.each([
@@ -31,9 +22,6 @@ describe("native product results frontend tool", () => {
     expect(labels).toContain(expected);
 
     if (pickup === undefined) expect(labels).not.toContain("Pickup available");
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("renders product facts and a safe fallback for malformed tool arguments", async () => {
@@ -74,10 +62,5 @@ describe("native product results frontend tool", () => {
         .findAllByType(Text)
         .some((node) => String(node.props.children).includes("Product results unavailable")),
     ).toBe(true);
-
-    await act(async () => {
-      products.unmount();
-      fallback.unmount();
-    });
   });
 });

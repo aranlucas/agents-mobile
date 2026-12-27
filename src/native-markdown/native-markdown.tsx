@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, View } from "react-native";
 import Markdown, {
   MarkdownIt,
   parser,
@@ -12,24 +12,23 @@ import { splitMarkdownBlocks } from "./blocks";
 import { markdownRules } from "./rules";
 import { taskListPlugin } from "./task-list-plugin";
 
-export type NativeMarkdownStyle = NonNullable<MarkdownProps["style"]>;
+type NativeMarkdownStyle = NonNullable<MarkdownProps["style"]>;
 
 type NativeMarkdownProps = {
   children: string;
   isStreaming?: boolean;
-  style?: NativeMarkdownStyle;
 };
 
 const markdownIt = new MarkdownIt({ typographer: true }).use(taskListPlugin);
 
-type MarkdownBlockProps = {
-  children: string;
-  style: NativeMarkdownStyle;
-};
-
-const MarkdownBlock = memo(function MarkdownBlock({ children, style }: MarkdownBlockProps) {
+const MarkdownBlock = memo(function MarkdownBlock({ children }: { children: string }) {
   return (
-    <Markdown markdownit={markdownIt} onLinkPress={safeLink} rules={markdownRules} style={style}>
+    <Markdown
+      markdownit={markdownIt}
+      onLinkPress={safeLink}
+      rules={markdownRules}
+      style={baseStyle}
+    >
       {parser(children, (nodes) => assignStableKeys(nodes, ""), markdownIt)}
     </Markdown>
   );
@@ -53,10 +52,7 @@ function assignStableKeys(nodes: ASTNode[], parentKey: string): ASTNode[] {
 export const NativeMarkdown = memo(function NativeMarkdown({
   children,
   isStreaming = false,
-  style,
 }: NativeMarkdownProps) {
-  const mergedStyle = useMemo(() => mergeStyles(style), [style]);
-
   const blocks = useMemo(
     () => prepareMarkdownBlocks(children, isStreaming),
     [children, isStreaming],
@@ -67,9 +63,7 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   return (
     <View>
       {blocks.map((block) => (
-        <MarkdownBlock key={block.key} style={mergedStyle}>
-          {block.content}
-        </MarkdownBlock>
+        <MarkdownBlock key={block.key}>{block.content}</MarkdownBlock>
       ))}
     </View>
   );
@@ -98,8 +92,18 @@ function prepareMarkdownBlocks(markdown: string, isStreaming: boolean) {
 
 const monospaceFont = Platform.select({ ios: "Menlo", default: "monospace" });
 
+const codeBlockStyle: NativeMarkdownStyle[string] = {
+  backgroundColor: "#e4e4e4",
+  borderColor: "#d8d8d8",
+  borderRadius: 8,
+  fontFamily: monospaceFont,
+  overflow: "hidden",
+  padding: 10,
+};
+
 const baseStyle: NativeMarkdownStyle = {
-  body: { color: "#111111", flexShrink: 1, fontSize: 15, lineHeight: 22 },
+  textgroup: { maxWidth: "100%" },
+  body: { color: "#111111", flexShrink: 1, fontSize: 14, lineHeight: 20 },
   paragraph: { marginTop: 0, marginBottom: 8 },
   heading1: { fontSize: 24, lineHeight: 30, marginTop: 4, marginBottom: 8 },
   heading2: { fontSize: 21, lineHeight: 27, marginTop: 4, marginBottom: 8 },
@@ -112,28 +116,14 @@ const baseStyle: NativeMarkdownStyle = {
   blockquote: { borderColor: "#d8d8d8", marginLeft: 0, paddingHorizontal: 10 },
   checkbox: { color: "#666666" },
   code_inline: {
-    backgroundColor: "#e8e8e8",
+    backgroundColor: "#e4e4e4",
     borderColor: "#d8d8d8",
     fontFamily: monospaceFont,
     paddingHorizontal: 4,
     paddingVertical: 1,
   },
-  code_block: {
-    backgroundColor: "#e8e8e8",
-    borderColor: "#d8d8d8",
-    borderRadius: 8,
-    fontFamily: monospaceFont,
-    overflow: "hidden",
-    padding: 10,
-  },
-  fence: {
-    backgroundColor: "#e8e8e8",
-    borderColor: "#d8d8d8",
-    borderRadius: 8,
-    fontFamily: monospaceFont,
-    overflow: "hidden",
-    padding: 10,
-  },
+  code_block: codeBlockStyle,
+  fence: codeBlockStyle,
   codeLanguage: {
     color: "#666666",
     fontFamily: monospaceFont,
@@ -143,23 +133,11 @@ const baseStyle: NativeMarkdownStyle = {
   link: { color: "#1268b3" },
   tableScroller: { maxWidth: "100%", marginBottom: 8 },
   table: { borderColor: "#d8d8d8", borderRadius: 8, overflow: "hidden" },
-  thead: { backgroundColor: "#e8e8e8" },
+  thead: { backgroundColor: "#e4e4e4" },
   tr: { borderColor: "#d8d8d8" },
   th: { fontWeight: "600", paddingHorizontal: 8, paddingVertical: 4 },
   td: { paddingHorizontal: 8, paddingVertical: 4 },
 };
-
-function mergeStyles(style?: NativeMarkdownStyle): NativeMarkdownStyle {
-  if (!style) return baseStyle;
-
-  const merged: NativeMarkdownStyle = { ...baseStyle };
-
-  for (const [key, value] of Object.entries(style)) {
-    merged[key] = StyleSheet.flatten([baseStyle[key], value]);
-  }
-
-  return merged;
-}
 
 function safeLink(url: string): boolean {
   return /^(?:https?:|mailto:)/iu.test(url);

@@ -1,4 +1,4 @@
-import type { TokenCache } from "@/shared-auth";
+import type { TokenCache } from "@/session-client";
 import type { ComponentType, ReactNode } from "react";
 
 export type ProviderBindings = {

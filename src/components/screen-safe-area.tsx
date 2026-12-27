@@ -1,15 +1,12 @@
-import type { ReactNode } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import { useContext } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-export type ScreenSafeAreaProps = {
-  children: ReactNode;
-  style: StyleProp<ViewStyle>;
-};
+import { TopInsetHandled, type ScreenSafeAreaProps } from "./top-inset";
 
 export function ScreenSafeArea({ children, style }: ScreenSafeAreaProps) {
+  const handled = useContext(TopInsetHandled);
+
   return (
-    <SafeAreaView style={style} edges={["top"]}>
+    <SafeAreaView style={style} edges={handled ? [] : ["top"]}>
       {children}
     </SafeAreaView>
   );

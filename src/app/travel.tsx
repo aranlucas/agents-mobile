@@ -29,5 +29,5 @@ const TRAVEL_CONFIG = {
 };
 
 export default function TravelScreen() {
-  return <AgentScreen<TripState> config={TRAVEL_CONFIG} initialState={{}} />;
+  return <AgentScreen<TripState> config={TRAVEL_CONFIG} />;
 }

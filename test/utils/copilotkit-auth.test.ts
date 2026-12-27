@@ -27,7 +27,6 @@ describe("runWithCurrentToken", () => {
         setHeaders,
       },
       getToken,
-      userId: "user_123",
       run,
     });
 
@@ -53,7 +52,6 @@ describe("runWithCurrentToken", () => {
           setHeaders,
         },
         getToken: async () => null,
-        userId: null,
         run,
       }),
     ).rejects.toThrow(/signed out/);

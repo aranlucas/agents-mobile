@@ -1,4 +1,3 @@
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { createAuthClient } from "better-auth/client";
 import type { AuthRequest, AuthRequestConfig } from "expo-auth-session";
 import { callback, verifiedSubject } from "./session-policy";
@@ -31,7 +30,6 @@ export function createSession(
   const auth = createAuthClient({
     baseURL: issuer,
     fetchOptions: { redirect: "error", retry: 0, customFetchImpl: transport },
-    plugins: [oauthProviderClient()],
   });
 
   const resource = runtimeUrl.replace(/\/+$/u, "");

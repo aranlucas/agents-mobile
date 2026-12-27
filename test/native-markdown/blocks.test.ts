@@ -30,6 +30,13 @@ describe("splitMarkdownBlocks", () => {
     ]);
   });
 
+  it("keeps a loose ordered list in one block so every item keeps its position", () => {
+    expect(splitMarkdownBlocks("1. One\n\n1. Two\n\n1. Three\n\nAfter")).toEqual([
+      "1. One\n\n1. Two\n\n1. Three",
+      "After",
+    ]);
+  });
+
   it("normalizes CRLF input", () => {
     expect(splitMarkdownBlocks("First\r\n\r\nSecond\r\nline")).toEqual(["First", "Second\nline"]);
   });

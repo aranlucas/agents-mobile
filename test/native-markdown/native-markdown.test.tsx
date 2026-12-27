@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { NativeMarkdown } from "@/native-markdown";
+import { render } from "../render";
 import { markdownRules } from "@/native-markdown/rules";
 
 describe("NativeMarkdown table rendering", () => {
@@ -17,8 +18,6 @@ describe("NativeMarkdown table rendering", () => {
       tableScroller: {},
       _VIEW_SAFE_table: {},
     });
-
-    expect(isValidElement(result)).toBe(true);
 
     const table = elementWithProps(
       result,
@@ -125,10 +124,7 @@ describe("NativeMarkdown table rendering", () => {
 
 describe("NativeMarkdown rendering rules", () => {
   it("makes text selectable", async () => {
-    let tree!: ReactTestRenderer;
-    await act(async () => {
-      tree = create(<NativeMarkdown>Copy this passage.</NativeMarkdown>);
-    });
+    const tree = await render(<NativeMarkdown>Copy this passage.</NativeMarkdown>);
 
     const selectionFlags = () =>
       tree.root
@@ -137,10 +133,6 @@ describe("NativeMarkdown rendering rules", () => {
         .filter((value) => value !== undefined);
 
     expect(selectionFlags()).toEqual([true]);
-
-    await act(async () => {
-      tree.unmount();
-    });
   });
 
   it("renders fenced code in a labeled horizontal scroller with split styles", () => {
@@ -151,7 +143,6 @@ describe("NativeMarkdown rendering rules", () => {
 
     const result = markdownRules.fence?.(node, [], [], {
       codeLanguage: { fontSize: 12 },
-      codeScroller: { maxWidth: "100%" },
       fence: { backgroundColor: "gray", fontFamily: "monospace", padding: 10 },
     });
 
@@ -192,10 +183,9 @@ describe("NativeMarkdown rendering rules", () => {
 });
 
 it("renders task list markers, preserving task-like prose", async () => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<NativeMarkdown>{"[x] Not a task\n\n- [x] Done\n- [ ] Todo"}</NativeMarkdown>);
-  });
+  const tree = await render(
+    <NativeMarkdown>{"[x] Not a task\n\n- [x] Done\n- [ ] Todo"}</NativeMarkdown>,
+  );
 
   const text = tree.root.findAllByType(Text);
   const labels = text.map((node) => node.props.children);
@@ -208,39 +198,34 @@ it("renders task list markers, preserving task-like prose", async () => {
     text.filter((node) => node.props.children === "☑ ").map((node) => node.props.selectable),
   ).toEqual([true]);
   expect(labels.filter((label) => label === "☐ ")).toHaveLength(1);
-
-  await act(async () => {
-    tree.unmount();
-  });
 });
 
 it("preserves ordered-list numbering across blocks and inside a bullet list", async () => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(
-      <NativeMarkdown>
-        {"1. First\n\n2. Second\n\n- Outer\n\n  7. Nested\n  8. Also nested"}
-      </NativeMarkdown>,
-    );
-  });
+  const tree = await render(
+    <NativeMarkdown>
+      {"1. First\n\n2. Second\n\n- Outer\n\n  7. Nested\n  8. Also nested"}
+    </NativeMarkdown>,
+  );
 
   const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
   expect(labels).toContainEqual([1, "."]);
   expect(labels).toContainEqual([2, "."]);
   expect(labels).toContainEqual([7, "."]);
   expect(labels).toContainEqual([8, "."]);
+});
 
-  await act(async () => {
-    tree.unmount();
-  });
+it("numbers a loose ordered list written with repeated markers by position", async () => {
+  const tree = await render(<NativeMarkdown>{"1. One\n\n1. Two\n\n1. Three"}</NativeMarkdown>);
+
+  const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
+  expect(labels).toContainEqual([1, "."]);
+  expect(labels).toContainEqual([2, "."]);
+  expect(labels).toContainEqual([3, "."]);
 });
 
 it("repairs incomplete formatting on the live block until streaming ends", async () => {
   const markdown = "**previous\n\n**live";
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
-  });
+  const tree = await render(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
 
   const labels = () => tree.root.findAllByType(Text).map((node) => node.props.children);
   expect(labels()).toContain("**previous");
@@ -251,10 +236,6 @@ it("repairs incomplete formatting on the live block until streaming ends", async
     tree.update(<NativeMarkdown>{markdown}</NativeMarkdown>);
   });
   expect(labels()).toContain("**live");
-
-  await act(async () => {
-    tree.unmount();
-  });
 });
 
 function astNode(
@@ -300,12 +281,9 @@ function cellDimensions(value: ReactNode) {
 
 it("preserves an image loading in a markdown block when a paragraph is inserted before it", async () => {
   const markdown = "![Milk](https://images.example.test/milk.png)";
-  let tree: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<NativeMarkdown>{markdown}</NativeMarkdown>);
-  });
+  const tree = await render(<NativeMarkdown>{markdown}</NativeMarkdown>);
 
-  const image = tree!.root.find(
+  const image = tree.root.find(
     (node) => node.props.accessibilityLabel === "Milk" && node.props.onLoadStart,
   );
 
@@ -315,18 +293,15 @@ it("preserves an image loading in a markdown block when a paragraph is inserted 
     image.props.onLayout({ nativeEvent: { layout: { width: 240 } } });
     image.props.onLoadStart();
   });
-  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
   await act(async () => {
     tree.update(<NativeMarkdown>{`Product matches\n\n${markdown}`}</NativeMarkdown>);
   });
-  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(1);
   await act(async () => {
     image.props.onLoad();
   });
-  expect(tree!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
-  await act(async () => {
-    tree!.unmount();
-  });
+  expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
 });
 
 const buildTable = (text: string, prefix: string) => {
@@ -383,10 +358,7 @@ it.each([
   ["list", "- **Milk** and eggs\n- Bread", " rolls\n- Apples"],
   ["table", "| Item | Qty |\n| --- | --- |\n| Milk | 2 |", "\n| Eggs | 12 |"],
 ])("keeps the views already on screen as a streamed %s grows", async (_name, markdown, more) => {
-  let tree!: ReactTestRenderer;
-  await act(async () => {
-    tree = create(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
-  });
+  const tree = await render(<NativeMarkdown isStreaming>{markdown}</NativeMarkdown>);
   const texts = () => tree.root.findAllByType(Text);
   const before = texts();
   await act(async () => {
@@ -397,7 +369,4 @@ it.each([
   expect(after.size).toBeGreaterThan(before.length);
   // The test renderer returns the same instance only while its view stays mounted.
   expect(before.filter((text) => !after.has(text))).toHaveLength(0);
-  await act(async () => {
-    tree.unmount();
-  });
 });

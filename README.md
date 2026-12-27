@@ -19,7 +19,7 @@ pnpm android                 # or: pnpm ios, pnpm web
 
 - Use a native development build, not Expo Go. Rebuild it after changing native dependencies or the Expo SDK; otherwise use `pnpm start`.
 - `pnpm web` serves https://agents-mobile.localhost through [Portless](https://github.com/vercel-labs/portless); its first run may ask for `sudo`.
-- On Android, `http://localhost` and `http://127.0.0.1` gateway URLs are rewritten to the emulator host `10.0.2.2`. A physical device needs a gateway address it can reach.
+- The gateway must be an HTTPS URL, because the app sends sign-in tokens to it and uses the URL as the token audience. Local `http://` gateways, including the Android emulator host, are not supported.
 
 ## Configure sign-in
 

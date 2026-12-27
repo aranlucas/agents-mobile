@@ -1,10 +1,6 @@
-import { getRandomValues, randomUUID as expoRandomUUID } from "expo-crypto";
+import { getRandomValues, randomUUID } from "expo-crypto";
 
-export { getRandomValues };
-
-export function randomUUID() {
-  return expoRandomUUID();
-}
+export { getRandomValues, randomUUID };
 
 if (!globalThis.crypto) {
   Object.defineProperty(globalThis, "crypto", {
