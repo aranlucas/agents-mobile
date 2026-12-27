@@ -2,6 +2,7 @@
   "expo": {
     "name": "Agents",
     "slug": "agents",
+    "icon": "./assets/images/app-icon.png",
     "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "agents",
@@ -19,7 +20,8 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server"
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
