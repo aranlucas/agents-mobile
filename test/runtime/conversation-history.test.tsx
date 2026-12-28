@@ -336,6 +336,26 @@ it("loads the whole conversation after following a reply that was already runnin
   expect(screen.text()).not.toContain("Still replying.");
 });
 
+it("restores history when a replay ends before the first reply token", async () => {
+  gateway.connect.mockResolvedValueOnce(eventStream(sse([started, finished])));
+  const screen = await launch();
+  await screen.shows("Plan Kyoto", "Three days in Kyoto", "Kyoto, Japan");
+  expect(gateway.connect.mock.calls).toEqual([["kyoto"], ["kyoto"]]);
+  expect(gateway.run).not.toHaveBeenCalled();
+});
+
+it("offers a manual retry if the second connection still lacks history", async () => {
+  gateway.connect
+    .mockResolvedValueOnce(eventStream(sse([started, finished])))
+    .mockResolvedValueOnce(eventStream(sse([started, finished])));
+  const screen = await launch();
+  await screen.shows("Couldn’t open this conversation.");
+  expect(gateway.connect).toHaveBeenCalledTimes(2);
+  await screen.press("Try again");
+  await screen.shows("Three days in Kyoto");
+  expect(gateway.run).not.toHaveBeenCalled();
+});
+
 it("says when a conversation cannot be opened, blocks sending into it, and retries", async () => {
   gateway.connect
     .mockResolvedValueOnce(Response.json({ error: "state_unavailable" }, { status: 500 }))
