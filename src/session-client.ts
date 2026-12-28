@@ -2,7 +2,7 @@ import { createAuthClient } from "better-auth/client";
 import type { AuthRequest, AuthRequestConfig } from "expo-auth-session";
 import { callback, verifiedSubject } from "./session-policy";
 
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 const shopping = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
 
 export type TokenCache = {

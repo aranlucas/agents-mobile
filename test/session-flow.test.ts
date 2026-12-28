@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createSession } from "../src/session-client";
 
-const fixture = { state: "state", issuer: "https://auth.aranlucas.workers.dev/api/auth" };
+const fixture = { state: "state", issuer: "https://auth.lucasarango.space/api/auth" };
 
 const start: Parameters<typeof createSession>[3] = (config) => {
   expect(config).toMatchObject({
@@ -15,7 +15,7 @@ const start: Parameters<typeof createSession>[3] = (config) => {
     codeVerifier: "test-verifier",
     promptAsync: async (discovery) => {
       expect(discovery).toEqual({
-        authorizationEndpoint: "https://auth.aranlucas.workers.dev/api/auth/oauth2/authorize",
+        authorizationEndpoint: "https://auth.lucasarango.space/api/auth/oauth2/authorize",
       });
 
       return {
@@ -34,7 +34,7 @@ const options = { clientId: "fixture", runtimeUrl: "https://gateway.test" };
 
 afterEach(() => {
   fixture.state = "state";
-  fixture.issuer = "https://auth.aranlucas.workers.dev/api/auth";
+  fixture.issuer = "https://auth.lucasarango.space/api/auth";
 });
 
 it("rejects mismatched state or issuer before exchange", async () => {
@@ -70,7 +70,7 @@ it("exchanges the PKCE code through Better Auth and verifies the bearer before s
 
   await client.signIn();
   expect(String(transport.mock.calls[0]?.[0])).toBe(
-    "https://auth.aranlucas.workers.dev/api/auth/oauth2/token",
+    "https://auth.lucasarango.space/api/auth/oauth2/token",
   );
   expect(Object.fromEntries(new URLSearchParams(transport.mock.calls[0]?.[1].body))).toEqual({
     grant_type: "authorization_code",
