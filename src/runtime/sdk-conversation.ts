@@ -39,21 +39,22 @@ async function rejectOnFailure<T>(client: SdkClient, agent: SdkAgent, action: ()
 
 /** Load a stored thread's messages and state, following its reply if one is still running. */
 export async function restoreThread(client: SdkClient, agent: SdkAgent) {
-  const connect = () => rejectOnFailure(client, agent, () => client.connectAgent({ agent }));
-  let replayFailed = false;
+  async function connect() {
+    await rejectOnFailure(client, agent, () => client.connectAgent({ agent }));
+
+    // A running reply replays without its question and may end before the first token.
+    // Stored history always includes a user message, even when the reply was stopped.
+    if (!agent.messages.some(({ role }) => role === "user")) {
+      throw new Error("Missing conversation history");
+    }
+  }
 
   try {
     await connect();
   } catch {
-    replayFailed = true;
+    // Once the replay ends, reconnect once for the stored history.
+    await connect();
   }
-
-  // While a reply is running the gateway replays only that run, without the user's message or
-  // anything before it. Stored history always starts with a user message, so its absence means
-  // the rest has to be loaded now that the run is over.
-  const partial = agent.messages.length > 0 && !agent.messages.some(({ role }) => role === "user");
-
-  if (replayFailed || partial) await connect();
 }
 
 /** Adapt each hook result. The SDK mutates the same agent across streamed updates. */
