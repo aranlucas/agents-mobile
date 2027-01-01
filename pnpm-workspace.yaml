@@ -11,11 +11,11 @@ overrides:
   # Expo 58 fingerprinting still requests minimatch 10.
   "@expo/fingerprint@0.22>minimatch": "11.0.31"
   # Use the same Zod 4 release for CopilotKit and the app's tool schemas.
-  "@copilotkit/core@1.93.2>zod": "$zod"
-  "@copilotkit/shared@1.93.2>zod": "$zod"
-  "@copilotkit/a2ui-renderer@1.93.2>zod": "$zod"
-  "@a2ui/web_core@0.15.0>zod": "$zod"
-  "@ag-ui/client@1.0.5>zod": "$zod"
+  "@copilotkit/core@1.93.2>zod": "^4.6.7"
+  "@copilotkit/shared@1.93.2>zod": "^4.6.7"
+  "@copilotkit/a2ui-renderer@1.93.2>zod": "^4.6.7"
+  "@a2ui/web_core@0.15.0>zod": "^4.6.7"
+  "@ag-ui/client@1.0.5>zod": "^4.6.7"
   # CopilotKit and its Markdown renderers still request KaTeX 0.16.
   "katex@0.16": "0.18.2"
   "ws@>=8.0.0 <8.23.2": "^8.23.2"
