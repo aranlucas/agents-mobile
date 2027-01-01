@@ -370,3 +370,12 @@ it.each([
   // The test renderer returns the same instance only while its view stays mounted.
   expect(before.filter((text) => !after.has(text))).toHaveLength(0);
 });
+
+it("shows lettered options as written instead of as legal symbols", async () => {
+  const tree = await render(
+    <NativeMarkdown>{"(a) fly, (b) train, (c) car, (r) rideshare"}</NativeMarkdown>,
+  );
+
+  const labels = tree.root.findAllByType(Text).map((node) => node.props.children);
+  expect(labels).toContain("(a) fly, (b) train, (c) car, (r) rideshare");
+});

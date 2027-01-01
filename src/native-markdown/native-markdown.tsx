@@ -19,7 +19,10 @@ type NativeMarkdownProps = {
   isStreaming?: boolean;
 };
 
-const markdownIt = new MarkdownIt({ typographer: true }).use(taskListPlugin);
+// Keep smart quotes, but not the replacements that turn "option (c)" into "option ©".
+const markdownIt = new MarkdownIt({ typographer: true })
+  .use(taskListPlugin)
+  .disable("replacements");
 
 const MarkdownBlock = memo(function MarkdownBlock({ children }: { children: string }) {
   return (

@@ -285,3 +285,48 @@ it("stops the active SDK request and returns to Send without a failure alert", a
   expect(tree.root.findAllByProps({ accessibilityRole: "alert" })).toHaveLength(0);
   await act(async () => tree.unmount());
 });
+
+it("does not report product results as unavailable while the call is still arriving", async () => {
+  const { tree, requests } = await renderGrocery();
+  const input = tree.root.findByType(TextInput);
+  const button = tree.root.findAllByType(Pressable).at(-1)!;
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+
+  const emit = (event: Record<string, string>) =>
+    act(async () => {
+      await writer.write(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+      // Longer than the provider's 50 ms throttle.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 80);
+      });
+    });
+
+  const labels = () => tree.root.findAllByType(Text).map((node) => node.props.children);
+
+  requests.mockResolvedValueOnce(
+    new Response(readable, { headers: { "Content-Type": "text/event-stream" } }),
+  );
+  await act(async () => {
+    input.props.onChangeText("Find milk");
+  });
+  await act(async () => {
+    void button.props.onPress();
+  });
+  await emit({ type: "RUN_STARTED", threadId: "t", runId: "r" });
+  await emit({
+    type: "TOOL_CALL_START",
+    toolCallId: toolCall.id,
+    toolCallName: toolCall.function.name,
+  });
+  expect(button.findByType(Text).props.children).toBe("Stop");
+  expect(labels()).not.toContain("Product results unavailable");
+
+  await emit({
+    type: "TOOL_CALL_ARGS",
+    toolCallId: toolCall.id,
+    delta: toolCall.function.arguments,
+  });
+  expect(labels()).toContain("Organic Whole Milk");
+  await act(async () => tree.unmount());
+});

@@ -21,7 +21,11 @@ test("recovers an unsent draft, renders the reply and keeps tab drafts separate"
   await screen.getByRole("button", "Send").tap();
   await expect(screen.getByText(/^Your message was not sent/)).toBeVisible();
   await expect(input).toHaveValue("Plan Kyoto");
-  await screen.getByRole("button", "Send").tap();
+
+  // A browser has no keyboard action button, so Enter must send there too.
+  if (platform === "web") await input.press("Enter");
+  else await screen.getByRole("button", "Send").tap();
+
   await expect(input).toHaveValue("");
   await expect(screen.getByText("Received: Plan Kyoto")).toBeVisible();
   await expect(screen.getByText("Kyoto", { exact: true })).toBeVisible();

@@ -8,7 +8,7 @@ import {
 import { ScreenSafeArea } from "@/components/screen-safe-area";
 import { ScreenSafeArea as WebSafeArea } from "@/components/screen-safe-area.web";
 import { TopInsetHandled } from "@/components/top-inset";
-import { Pressable, Text, TextInput } from "react-native";
+import { FlatList, Pressable, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -323,6 +323,52 @@ describe("mobile real feature surface", () => {
     });
     expect(addMessage).toHaveBeenCalledOnce();
     expect(runAgent).toHaveBeenCalledOnce();
+  });
+
+  it("lets the user read earlier messages while a reply grows, until they return or send", async () => {
+    const { default: Screen } = await import("@/app/travel");
+    const tree = await renderScreen(<Screen />);
+    const list = tree.root.findByType(FlatList);
+    const scrollToEnd = vi.fn();
+    Object.assign(list.props.ref, { current: { scrollToEnd } });
+    const grow = () => list.props.onContentSizeChange?.(390, 2000);
+
+    const scrollTo = (y: number) =>
+      list.props.onScroll?.({
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 390, height: 2000 },
+          layoutMeasurement: { width: 390, height: 600 },
+        },
+      });
+
+    // The app's own animated scroll passes through offsets far from the end.
+    scrollTo(200);
+    scrollTo(900);
+    grow();
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+
+    scrollTo(1400);
+    scrollTo(700);
+    grow();
+    scrollTo(800);
+    grow();
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+
+    scrollTo(1400);
+    grow();
+    expect(scrollToEnd).toHaveBeenCalledTimes(2);
+
+    scrollTo(700);
+    const input = tree.root.findByType(TextInput);
+    await act(async () => {
+      input.props.onChangeText("Next question");
+    });
+    await act(async () => {
+      await input.props.onSubmitEditing();
+    });
+    grow();
+    expect(scrollToEnd).toHaveBeenCalledTimes(3);
   });
 
   it("insets travel and fitness agent chrome below the status bar", async () => {
