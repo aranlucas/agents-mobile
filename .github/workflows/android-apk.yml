@@ -8,8 +8,10 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+  push:
+    branches: [main]
     paths-ignore:
-      &metadata-only [
+      [
         README.md,
         AGENTS.md,
         ROADMAP.md,
@@ -20,9 +22,6 @@ on:
         .github/dependabot.yml,
         .github/workflows/ci.yml,
       ]
-  push:
-    branches: [main]
-    paths-ignore: *metadata-only
 
 permissions:
   contents: read
@@ -32,8 +31,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Start the workflow on every PR update so concurrency can cancel stale runs.
+  changed-files:
+    name: Check android apk paths
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            relevant:
+              - '!README.md'
+              - '!AGENTS.md'
+              - '!ROADMAP.md'
+              - '!docs/**'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!test/**'
+              - '!.github/dependabot.yml'
+              - '!.github/workflows/ci.yml'
+
   build:
-    if: ${{ github.event.pull_request.draft != true }}
+    needs: changed-files
+    if: >-
+      github.event.pull_request.draft != true &&
+      !cancelled() &&
+      (github.event_name != 'pull_request' || needs.changed-files.outputs.relevant == 'true')
     name: Build Android APK
     runs-on: ubuntu-latest
     env:
@@ -133,7 +165,11 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    if: ${{ github.event.pull_request.draft != true }}
+    needs: changed-files
+    if: >-
+      github.event.pull_request.draft != true &&
+      !cancelled() &&
+      (github.event_name != 'pull_request' || needs.changed-files.outputs.relevant == 'true')
     name: Native conversation journey
     runs-on: ubuntu-latest
     timeout-minutes: 45
