@@ -330,7 +330,9 @@ describe("mobile real feature surface", () => {
     const tree = await renderScreen(<Screen />);
     const list = tree.root.findByType(FlatList);
     const scrollToEnd = vi.fn();
-    Object.assign(list.props.ref, { current: { scrollToEnd } });
+    Object.assign(list.props.ref, {
+      current: { getNativeScrollRef: () => ({ scrollToEnd }) },
+    });
     const grow = () => list.props.onContentSizeChange?.(390, 2000);
 
     const scrollTo = (y: number) =>
@@ -355,9 +357,17 @@ describe("mobile real feature surface", () => {
     grow();
     expect(scrollToEnd).toHaveBeenCalledTimes(1);
 
-    scrollTo(1400);
+    // The reply grew by a paragraph while the user scrolled back to its end.
+    scrollTo(1300);
     grow();
     expect(scrollToEnd).toHaveBeenCalledTimes(2);
+
+    // A short scroll up still leaves the end, even though returning there would follow again.
+    scrollTo(1400);
+    scrollTo(1340);
+    grow();
+    expect(scrollToEnd).toHaveBeenCalledTimes(2);
+    scrollTo(1400);
 
     scrollTo(700);
     const input = tree.root.findByType(TextInput);

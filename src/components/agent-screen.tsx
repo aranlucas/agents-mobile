@@ -64,8 +64,11 @@ type DisplayItem = DisplayMessage | DisplayToolCall;
 
 type AgentMessage = NonNullable<ReturnType<typeof useAgent>["agent"]>["messages"][number];
 
-/** How close to the end, in points, counts as reading the newest message. */
-const NEAR_END = 40;
+/** How far up from the end, in points, the user must scroll before the chat stops following. */
+const LEAVE_END = 40;
+
+/** How close to the end counts as returning. Wider, because a reply grows while they scroll. */
+const RETURN_TO_END = 120;
 
 /** The DOM event for a plain Enter. An Enter that confirms an IME suggestion has key code 229. */
 const plainEnterSchema = z.object({
@@ -271,9 +274,10 @@ function AgentScreenContent<TState extends AgentState>({
     const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
     const fromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
 
-    // Far from the end, only the user moves up: the animated scroll to the end moves down.
-    if (fromEnd <= NEAR_END) following.current = true;
-    else if (contentOffset.y < lastOffset.current) following.current = false;
+    // Far from the end, only the user moves up: the app's own scroll to the end moves down.
+    if (contentOffset.y < lastOffset.current) following.current = fromEnd <= LEAVE_END;
+    else if (contentOffset.y > lastOffset.current && fromEnd <= RETURN_TO_END)
+      following.current = true;
 
     lastOffset.current = contentOffset.y;
   }
@@ -433,7 +437,12 @@ function AgentScreenContent<TState extends AgentState>({
             contentContainerStyle={styles.messageContent}
             onScroll={onScroll}
             onContentSizeChange={() => {
-              if (following.current) scrollRef.current?.scrollToEnd({ animated: true });
+              if (!following.current) return;
+              // FlatList's own scrollToEnd uses old item sizes here, so it stops short or moves up.
+              // A browser's smooth scroll overrides the wheel, so the user could not leave the end.
+              scrollRef.current
+                ?.getNativeScrollRef()
+                ?.scrollToEnd({ animated: Platform.OS !== "web" });
             }}
             renderItem={({ item: m, index }) => {
               if ("kind" in m) {
