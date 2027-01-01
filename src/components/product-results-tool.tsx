@@ -67,12 +67,15 @@ function ProductCard({ product }: { product: Product }) {
 
 export function ProductResultsCard({
   args,
-  loading = false,
+  status = ToolCallStatus.Complete,
 }: {
   args: unknown;
-  loading?: boolean;
+  status?: ToolCallStatus;
 }) {
   const parsed = productResultsSchema.safeParse(args);
+
+  // The arguments are still arriving, so they are not malformed yet.
+  if (!parsed.success && status === ToolCallStatus.InProgress) return null;
 
   if (!parsed.success) {
     return (
@@ -90,7 +93,7 @@ export function ProductResultsCard({
           <Text style={styles.eyebrow}>KROGER PRODUCTS</Text>
           <Text style={styles.title}>{parsed.data.title ?? "Product matches"}</Text>
         </View>
-        {loading ? <ActivityIndicator color="#15803d" /> : null}
+        {status === ToolCallStatus.Executing ? <ActivityIndicator color="#15803d" /> : null}
       </View>
       <FlatList
         data={parsed.data.products}
@@ -115,9 +118,7 @@ export function GroceryProductResultsTool() {
           "Display Kroger product matches in native product cards after search_products succeeds. Copy exact product facts from the search result; never invent products or prices.",
         parameters: productResultsSchema,
         handler: async ({ products }) => ({ displayed: products.length }),
-        render: ({ args, status }) => (
-          <ProductResultsCard args={args} loading={status === ToolCallStatus.Executing} />
-        ),
+        render: ({ args, status }) => <ProductResultsCard args={args} status={status} />,
       }}
     />
   );

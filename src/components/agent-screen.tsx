@@ -14,6 +14,9 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type TextInputKeyPressEvent,
 } from "react-native";
 import { ChatHistory } from "@/components/chat-history";
 import { ScreenSafeArea } from "@/components/screen-safe-area";
@@ -60,6 +63,19 @@ type DisplayToolCall = {
 type DisplayItem = DisplayMessage | DisplayToolCall;
 
 type AgentMessage = NonNullable<ReturnType<typeof useAgent>["agent"]>["messages"][number];
+
+/** How far up from the end, in points, the user must scroll before the chat stops following. */
+const LEAVE_END = 40;
+
+/** How close to the end counts as returning. Wider, because a reply grows while they scroll. */
+const RETURN_TO_END = 120;
+
+/** The DOM event for a plain Enter. An Enter that confirms an IME suggestion has key code 229. */
+const plainEnterSchema = z.object({
+  key: z.literal("Enter"),
+  keyCode: z.literal(13),
+  shiftKey: z.literal(false),
+});
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -250,6 +266,21 @@ function AgentScreenContent<TState extends AgentState>({
     };
   }, []);
   const scrollRef = useRef<FlatList<DisplayItem>>(null);
+  // Follow the newest message until the user scrolls up to read, and again once they return.
+  const following = useRef(true);
+  const lastOffset = useRef(0);
+
+  function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    const fromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
+
+    // Far from the end, only the user moves up: the app's own scroll to the end moves down.
+    if (contentOffset.y < lastOffset.current) following.current = fromEnd <= LEAVE_END;
+    else if (contentOffset.y > lastOffset.current && fromEnd <= RETURN_TO_END)
+      following.current = true;
+
+    lastOffset.current = contentOffset.y;
+  }
 
   const { session } = useAppRuntime();
 
@@ -288,10 +319,12 @@ function AgentScreenContent<TState extends AgentState>({
       session: { getToken, shoppingToken },
       isMounted: () => mounted.current,
       // Do not erase a newer draft typed while authentication was pending.
-      onAdded: () =>
+      onAdded: () => {
+        following.current = true;
         setDrafts((current) =>
           current[agentId] === input ? { ...current, [agentId]: "" } : current,
-        ),
+        );
+      },
     });
 
     if (failure) setSendError(failure);
@@ -299,6 +332,13 @@ function AgentScreenContent<TState extends AgentState>({
     submitting.current = false;
     setIsSubmitting(false);
   }, [input, isLoading, restoring, agent, getToken, shoppingToken, agentId, setDrafts]);
+
+  /** React Native Web ignores submitBehavior, so Enter would only add a line. */
+  function submitOnEnter(event: TextInputKeyPressEvent) {
+    if (!plainEnterSchema.safeParse(event.nativeEvent).success) return;
+    event.preventDefault();
+    void onSend();
+  }
 
   const summary = parsedState.success ? config.renderSummary(parsedState.data) : null;
 
@@ -395,7 +435,15 @@ function AgentScreenContent<TState extends AgentState>({
             ref={scrollRef}
             style={styles.messageList}
             contentContainerStyle={styles.messageContent}
-            onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            onScroll={onScroll}
+            onContentSizeChange={() => {
+              if (!following.current) return;
+              // FlatList's own scrollToEnd uses old item sizes here, so it stops short or moves up.
+              // A browser's smooth scroll overrides the wheel, so the user could not leave the end.
+              scrollRef.current
+                ?.getNativeScrollRef()
+                ?.scrollToEnd({ animated: Platform.OS !== "web" });
+            }}
             renderItem={({ item: m, index }) => {
               if ("kind" in m) {
                 const rendered = renderToolCall({ toolCall: m.toolCall });
@@ -449,6 +497,7 @@ function AgentScreenContent<TState extends AgentState>({
             placeholder={config.placeholder}
             placeholderTextColor="#777"
             onSubmitEditing={onSend}
+            onKeyPress={Platform.OS === "web" ? submitOnEnter : undefined}
             returnKeyType="send"
             submitBehavior="submit"
             multiline
