@@ -17,7 +17,7 @@
     "build:production:android": "pnpm run eas build --profile production --platform android",
     "build:local:preview:android": "pnpm run eas env:exec preview \"pnpm run eas build --profile preview --platform android --local\"",
     "build:local:production:android": "pnpm run eas env:exec production \"pnpm run eas build --profile production --platform android --local\"",
-    "build:local:production:android:env-file": "sh -c 'if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi; pnpm run eas build --profile production --platform android --local'",
+    "build:local:production:android:env-file": "if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi; pnpm run eas build --profile production --platform android --local",
     "lint": "oxlint .",
     "format": "oxfmt .",
     "fmt": "pnpm run format",
