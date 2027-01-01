@@ -158,6 +158,20 @@ it("keeps drafts through discovery and reconnects without sending or replaying a
     "/info",
     "/agent/grocery/run",
   ]);
+  const [url, init] = requests.mock.calls.at(-1)!;
+  const request = new Request(url, init);
+  expect(await request.json()).toMatchObject({
+    tools: expect.arrayContaining([
+      expect.objectContaining({
+        name: "show_product_results",
+        parameters: expect.objectContaining({
+          properties: expect.objectContaining({
+            products: expect.objectContaining({ type: "array", minItems: 1, maxItems: 10 }),
+          }),
+        }),
+      }),
+    ]),
+  });
   await act(async () => tree.unmount());
 });
 
